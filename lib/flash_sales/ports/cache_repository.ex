@@ -1,60 +1,60 @@
 defmodule FlashSales.Ports.CacheRepository do
   @moduledoc """
-  Behaviour que define el contrato para el repositorio de caché.
+  Behaviour that defines the contract for the cache repository.
 
-  Este módulo establece las operaciones necesarias para gestionar
-  el caché de productos en Redis. El caché es fundamental para el
-  rendimiento del sistema de flash sales, permitiendo operaciones
-  atómicas de stock sin acceder a la base de datos.
+  This module establishes the necessary operations to manage
+  the product cache in Redis. The cache is fundamental for the
+  flash sales system performance, enabling atomic stock operations
+  without accessing the database.
 
-  ## Propósito
+  ## Purpose
 
-  - Almacenar catálogo de productos para acceso rápido
-  - Operaciones atómicas de stock usando Lua scripts
-  - Reducir carga en PostgreSQL durante picos de tráfico
+  - Store product catalog for fast access
+  - Atomic stock operations using Lua scripts
+  - Reduce PostgreSQL load during traffic spikes
 
-  ## Funciones requeridas
+  ## Required functions
 
-  - `set_product/1` - Establece un producto en caché
-  - `get_product_by_id/1` - Obtiene un producto del caché
-  - `get_stock_by_id/1` - Obtiene solo el stock de un producto
-  - `rest_stock_product/2` - Reduce stock atómicamente
-  - `sum_stock_product/2` - Incrementa stock (rollback)
+  - `set_product/1` - Sets a product in cache
+  - `get_product_by_id/1` - Gets a product from cache
+  - `get_stock_by_id/1` - Gets only the stock of a product
+  - `rest_stock_product/2` - Atomically decrements stock
+  - `sum_stock_product/2` - Increments stock (rollback)
 
-  ## Operaciones atómicas
+  ## Atomic operations
 
-  Las operaciones de stock (`rest_stock_product` y `sum_stock_product`)
-  deben implementarse usando Lua scripts en Redis para garantizar
-  atomicidad y evitar condiciones de carrera.
+  Stock operations (`rest_stock_product` and `sum_stock_product`)
+  must be implemented using Lua scripts in Redis to guarantee
+  atomicity and avoid race conditions.
 
-  ## Ejemplo de implementación
+  ## Implementation example
 
       defmodule FlashSales.Adapters.RedisCacheRepository do
         @behaviour FlashSales.Ports.CacheRepository
 
         @impl true
-        def set_product(product), do: # implementación con Redix
+        def set_product(product), do: # implementation with Redix
       end
   """
 
   alias FlashSales.Domain.Product
 
   @doc """
-  Establece un producto en el caché.
+  Sets a product in the cache.
 
-  Almacena toda la información del producto incluyendo su stock actual.
-  Se utiliza para sincronizar el caché con la base de datos.
+  Stores all product information including its current stock.
+  Used to synchronize the cache with the database.
 
-  ## Parámetros
+  ## Parameters
 
-  - `product` - Estructura `%Product{}` a almacenar en caché
+  - `product` - `%Product{}` struct to store in cache
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - El producto fue almacenado exitosamente
-  - `{:error, reason}` - Error al almacenar el producto
+  - `:ok` - The product was stored successfully
+  - `{:error, reason}` - Error storing the product
 
-  ## Ejemplo
+  ## Example
 
       iex> product = %Product{id: uuid, name: "iPhone", stock: 100, ...}
       iex> CacheRepository.set_product(product)
@@ -63,33 +63,33 @@ defmodule FlashSales.Ports.CacheRepository do
   @callback set_product(product :: Product.t()) :: :ok | {:error, term()}
 
   @doc """
-  Reduce el stock de un producto de forma atómica.
+  Atomically decrements a product's stock.
 
-  Esta es la operación crítica del sistema de flash sales. Debe
-  implementarse usando Lua scripts para garantizar que:
+  This is the critical operation of the flash sales system. It must
+  be implemented using Lua scripts to guarantee that:
 
-  1. La lectura y escritura sean atómicas
-  2. No se permita stock negativo
-  3. Se retorne error si el stock es insuficiente
+  1. Read and write are atomic
+  2. Negative stock is not allowed
+  3. Returns error if stock is insufficient
 
-  ## Parámetros
+  ## Parameters
 
-  - `product_id` - UUID del producto
-  - `quantity` - Cantidad a restar del stock (debe ser positivo)
+  - `product_id` - Product UUID
+  - `quantity` - Amount to subtract from stock (must be positive)
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - El stock fue reducido exitosamente
-  - `{:error, :not_found}` - El producto no existe en caché
-  - `{:error, :insufficient_stock}` - Stock insuficiente
-  - `{:error, reason}` - Error al reducir el stock
+  - `:ok` - Stock was successfully decremented
+  - `{:error, :not_found}` - Product doesn't exist in cache
+  - `{:error, :insufficient_stock}` - Insufficient stock
+  - `{:error, reason}` - Error decrementing stock
 
-  ## Ejemplo
+  ## Example
 
       iex> CacheRepository.rest_stock_product("550e8400-e29b-41d4-a716-446655440000", 5)
       :ok
 
-  ## Script Lua sugerido
+  ## Suggested Lua script
 
       local stock = redis.call('HGET', KEYS[1], 'stock')
       if not stock then return -1 end
@@ -101,22 +101,22 @@ defmodule FlashSales.Ports.CacheRepository do
               :ok | {:error, term()}
 
   @doc """
-  Obtiene el stock actual de un producto desde el caché.
+  Gets the current stock of a product from cache.
 
-  Operación de solo lectura para consultar el stock disponible
-  sin cargar toda la información del producto.
+  Read-only operation to query available stock
+  without loading all product information.
 
-  ## Parámetros
+  ## Parameters
 
-  - `product_id` - UUID del producto
+  - `product_id` - Product UUID
 
-  ## Retorno
+  ## Return
 
-  - `{:ok, stock}` - Stock actual del producto (entero >= 0)
-  - `{:error, :not_found}` - El producto no existe en caché
-  - `{:error, reason}` - Error al obtener el stock
+  - `{:ok, stock}` - Current product stock (integer >= 0)
+  - `{:error, :not_found}` - Product doesn't exist in cache
+  - `{:error, reason}` - Error getting stock
 
-  ## Ejemplo
+  ## Example
 
       iex> CacheRepository.get_stock_by_id("550e8400-e29b-41d4-a716-446655440000")
       {:ok, 95}
@@ -124,22 +124,22 @@ defmodule FlashSales.Ports.CacheRepository do
   @callback get_stock_by_id(product_id :: String.t()) :: {:ok, non_neg_integer()} | {:error, term()}
 
   @doc """
-  Obtiene un producto completo desde el caché.
+  Gets a complete product from cache.
 
-  Recupera toda la información del producto almacenada en caché,
-  incluyendo nombre, precio, stock y estado.
+  Retrieves all product information stored in cache,
+  including name, price, stock and status.
 
-  ## Parámetros
+  ## Parameters
 
-  - `product_id` - UUID del producto
+  - `product_id` - Product UUID
 
-  ## Retorno
+  ## Return
 
-  - `{:ok, product}` - Producto encontrado en caché
-  - `{:error, :not_found}` - El producto no existe en caché
-  - `{:error, reason}` - Error al obtener el producto
+  - `{:ok, product}` - Product found in cache
+  - `{:error, :not_found}` - Product doesn't exist in cache
+  - `{:error, reason}` - Error getting product
 
-  ## Ejemplo
+  ## Example
 
       iex> CacheRepository.get_product_by_id("550e8400-e29b-41d4-a716-446655440000")
       {:ok, %Product{id: "550e8400-...", name: "iPhone", stock: 95, ...}}
@@ -147,25 +147,25 @@ defmodule FlashSales.Ports.CacheRepository do
   @callback get_product_by_id(product_id :: String.t()) :: {:ok, Product.t()} | {:error, term()}
 
   @doc """
-  Incrementa el stock de un producto de forma atómica.
+  Atomically increments a product's stock.
 
-  Se utiliza principalmente para operaciones de rollback cuando
-  una orden falla después de haber decrementado el stock en caché.
+  Used primarily for rollback operations when
+  an order fails after having decremented stock in cache.
 
-  ## Parámetros
+  ## Parameters
 
-  - `product_id` - UUID del producto
-  - `quantity` - Cantidad a sumar al stock (debe ser positivo)
+  - `product_id` - Product UUID
+  - `quantity` - Amount to add to stock (must be positive)
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - El stock fue incrementado exitosamente
-  - `{:error, :not_found}` - El producto no existe en caché
-  - `{:error, reason}` - Error al incrementar el stock
+  - `:ok` - Stock was successfully incremented
+  - `{:error, :not_found}` - Product doesn't exist in cache
+  - `{:error, reason}` - Error incrementing stock
 
-  ## Ejemplo
+  ## Example
 
-      iex> # Rollback después de una orden fallida
+      iex> # Rollback after a failed order
       iex> CacheRepository.sum_stock_product("550e8400-e29b-41d4-a716-446655440000", 5)
       :ok
   """

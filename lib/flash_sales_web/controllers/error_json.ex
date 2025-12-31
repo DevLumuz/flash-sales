@@ -1,16 +1,16 @@
 # =============================================================================
-# ErrorJSON.ex - Renderizador de errores en formato JSON
+# ErrorJSON.ex - JSON error renderer
 # =============================================================================
 
 defmodule FlashSalesWeb.ErrorJSON do
   @moduledoc """
-  Renderizador de errores en formato JSON.
-  Phoenix lo usa automáticamente cuando ocurren errores HTTP.
+  JSON error renderer.
+  Phoenix uses this automatically when HTTP errors occur.
   """
 
   @doc """
-  Renderiza errores HTTP basándose en el template.
-  
+  Renders HTTP errors based on the template.
+
   - "404.json" -> %{errors: %{detail: "Not Found"}}
   - "500.json" -> %{errors: %{detail: "Internal Server Error"}}
   """

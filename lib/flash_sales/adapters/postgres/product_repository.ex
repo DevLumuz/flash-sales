@@ -1,33 +1,33 @@
 defmodule FlashSales.Adapters.Postgres.ProductRepository do
   @moduledoc """
-  Implementación PostgreSQL del repositorio de productos.
+  PostgreSQL implementation of the product repository.
 
-  Este módulo implementa el behaviour `FlashSales.Ports.ProductRepository`
-  utilizando Ecto para interactuar con la base de datos PostgreSQL.
+  This module implements the `FlashSales.Ports.ProductRepository` behaviour
+  using Ecto to interact with the PostgreSQL database.
 
-  ## Características
+  ## Features
 
-  - Operaciones CRUD completas para productos
-  - Bloqueo pesimista con `FOR UPDATE` para operaciones de stock
-  - Soft delete (cambio de status a 'DELETED')
-  - Conversión automática entre entidades de dominio y registros de BD
+  - Complete CRUD operations for products
+  - Pessimistic locking with `FOR UPDATE` for stock operations
+  - Soft delete (status change to 'DELETED')
+  - Automatic conversion between domain entities and DB records
 
-  ## Uso
+  ## Usage
 
       alias FlashSales.Adapters.Postgres.ProductRepository
 
-      # Guardar un producto
+      # Save a product
       product = %Product{name: "iPhone", stock: 100, price: 999.99}
       :ok = ProductRepository.save(product)
 
-      # Obtener un producto
-      {:ok, product} = ProductRepository.get_by_id("uuid-del-producto")
+      # Get a product
+      {:ok, product} = ProductRepository.get_by_id("product-uuid")
 
-  ## Notas de implementación
+  ## Implementation notes
 
-  - Los status se almacenan como strings en la BD ('AVAILABLE', 'SOLD_OUT', 'DELETED')
-  - Las fechas se manejan con DateTime en UTC
-  - Las operaciones de stock usan transacciones para garantizar atomicidad
+  - Statuses are stored as strings in the DB ('AVAILABLE', 'SOLD_OUT', 'DELETED')
+  - Dates are handled with DateTime in UTC
+  - Stock operations use transactions to guarantee atomicity
   """
 
   @behaviour FlashSales.Ports.ProductRepository
@@ -37,28 +37,28 @@ defmodule FlashSales.Adapters.Postgres.ProductRepository do
   alias FlashSales.Domain.Product
   alias FlashSales.Repo
 
-  # Helper para convertir UUID string a binario para queries
+  # Helper to convert UUID string to binary for queries
   defp uuid_to_binary(uuid_string) when is_binary(uuid_string) do
     {:ok, binary} = Ecto.UUID.dump(uuid_string)
     binary
   end
 
   @doc """
-  Guarda un nuevo producto en la base de datos.
+  Saves a new product in the database.
 
-  Inserta un registro en la tabla `products` con los datos del producto.
-  Si el producto no tiene ID, se genera uno automáticamente.
+  Inserts a record in the `products` table with the product data.
+  If the product has no ID, one is generated automatically.
 
-  ## Parámetros
+  ## Parameters
 
-  - `product` - Estructura `%Product{}` con los datos del producto
+  - `product` - `%Product{}` struct with the product data
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - Producto guardado exitosamente
-  - `{:error, changeset}` - Error de validación o inserción
+  - `:ok` - Product saved successfully
+  - `{:error, changeset}` - Validation or insertion error
 
-  ## Ejemplo
+  ## Example
 
       iex> product = %Product{id: UUID.uuid4(), name: "Laptop", stock: 50, price: 1299.99}
       iex> ProductRepository.save(product)
@@ -69,10 +69,10 @@ defmodule FlashSales.Adapters.Postgres.ProductRepository do
   def save(%Product{} = product) do
     now = DateTime.utc_now() |> DateTime.truncate(:second)
 
-    # Convertir UUID string a binario para Postgrex
+    # Convert UUID string to binary for Postgrex
     {:ok, uuid_binary} = Ecto.UUID.dump(product.id)
 
-    # Convertir precio a Decimal (manejar enteros y floats)
+    # Convert price to Decimal (handle integers and floats)
     price_decimal = case product.price do
       nil -> Decimal.new(0)
       p when is_integer(p) -> Decimal.new(p)
@@ -99,22 +99,22 @@ defmodule FlashSales.Adapters.Postgres.ProductRepository do
   end
 
   @doc """
-  Obtiene un producto por su ID con bloqueo pesimista.
+  Gets a product by its ID with pessimistic locking.
 
-  Utiliza `SELECT ... FOR UPDATE` para bloquear el registro durante
-  la transacción, previniendo condiciones de carrera en operaciones
-  de stock concurrentes.
+  Uses `SELECT ... FOR UPDATE` to lock the record during
+  the transaction, preventing race conditions in concurrent
+  stock operations.
 
-  ## Parámetros
+  ## Parameters
 
-  - `product_id` - UUID del producto a buscar
+  - `product_id` - UUID of the product to find
 
-  ## Retorno
+  ## Return
 
-  - `{:ok, product}` - Producto encontrado
-  - `{:error, :not_found}` - El producto no existe
+  - `{:ok, product}` - Product found
+  - `{:error, :not_found}` - The product does not exist
 
-  ## Ejemplo
+  ## Example
 
       iex> ProductRepository.get_by_id("550e8400-e29b-41d4-a716-446655440000")
       {:ok, %Product{id: "550e8400-...", name: "iPhone", stock: 100}}
@@ -146,19 +146,19 @@ defmodule FlashSales.Adapters.Postgres.ProductRepository do
   end
 
   @doc """
-  Obtiene un producto por su ID con bloqueo FOR UPDATE.
+  Gets a product by its ID with FOR UPDATE locking.
 
-  Similar a `get_by_id/1` pero incluye `FOR UPDATE` para bloquear
-  el registro durante la transacción. Usar dentro de `Repo.transaction/1`.
+  Similar to `get_by_id/1` but includes `FOR UPDATE` to lock
+  the record during the transaction. Use within `Repo.transaction/1`.
 
-  ## Parámetros
+  ## Parameters
 
-  - `product_id` - UUID del producto a buscar
+  - `product_id` - UUID of the product to find
 
-  ## Retorno
+  ## Return
 
-  - `{:ok, product}` - Producto encontrado y bloqueado
-  - `{:error, :not_found}` - El producto no existe
+  - `{:ok, product}` - Product found and locked
+  - `{:error, :not_found}` - The product does not exist
   """
   @spec get_by_id_for_update(String.t()) :: {:ok, Product.t()} | {:error, term()}
   def get_by_id_for_update(product_id) do
@@ -187,21 +187,21 @@ defmodule FlashSales.Adapters.Postgres.ProductRepository do
   end
 
   @doc """
-  Actualiza un producto existente en la base de datos.
+  Updates an existing product in the database.
 
-  Actualiza todos los campos del producto excepto `id` y `created_at`.
-  El campo `updated_at` se actualiza automáticamente al momento actual.
+  Updates all product fields except `id` and `created_at`.
+  The `updated_at` field is automatically updated to the current time.
 
-  ## Parámetros
+  ## Parameters
 
-  - `product` - Estructura `%Product{}` con los datos actualizados
+  - `product` - `%Product{}` struct with the updated data
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - Producto actualizado exitosamente
-  - `{:error, :not_found}` - El producto no existe
+  - `:ok` - Product updated successfully
+  - `{:error, :not_found}` - The product does not exist
 
-  ## Ejemplo
+  ## Example
 
       iex> product = %Product{id: "uuid", name: "iPhone Pro", stock: 80, price: 1099.99}
       iex> ProductRepository.update(product)
@@ -217,7 +217,7 @@ defmodule FlashSales.Adapters.Postgres.ProductRepository do
       from p in "products",
         where: p.id == ^uuid_binary
 
-    # Convertir precio a Decimal
+    # Convert price to Decimal
     price_decimal = case product.price do
       p when is_integer(p) -> Decimal.new(p)
       p when is_float(p) -> Decimal.from_float(p)
@@ -245,22 +245,22 @@ defmodule FlashSales.Adapters.Postgres.ProductRepository do
   end
 
   @doc """
-  Elimina un producto mediante soft delete.
+  Deletes a product via soft delete.
 
-  Cambia el status del producto a 'DELETED' en lugar de eliminarlo
-  físicamente de la base de datos. Esto permite mantener el historial
-  y las referencias de órdenes existentes.
+  Changes the product status to 'DELETED' instead of physically
+  removing it from the database. This allows maintaining history
+  and references from existing orders.
 
-  ## Parámetros
+  ## Parameters
 
-  - `product_id` - UUID del producto a eliminar
+  - `product_id` - UUID of the product to delete
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - Producto marcado como eliminado
-  - `{:error, :not_found}` - El producto no existe
+  - `:ok` - Product marked as deleted
+  - `{:error, :not_found}` - The product does not exist
 
-  ## Ejemplo
+  ## Example
 
       iex> ProductRepository.delete("550e8400-e29b-41d4-a716-446655440000")
       :ok
@@ -291,32 +291,32 @@ defmodule FlashSales.Adapters.Postgres.ProductRepository do
   end
 
   @doc """
-  Reduce el stock de un producto de forma atómica.
+  Reduces the stock of a product atomically.
 
-  Utiliza una actualización condicional que verifica que haya suficiente
-  stock antes de decrementar. Esta operación es atómica a nivel de base
-  de datos, previniendo condiciones de carrera.
+  Uses a conditional update that verifies there is sufficient
+  stock before decrementing. This operation is atomic at the database
+  level, preventing race conditions.
 
-  ## Parámetros
+  ## Parameters
 
-  - `product_id` - UUID del producto
-  - `quantity` - Cantidad a restar del stock (debe ser positivo)
+  - `product_id` - UUID of the product
+  - `quantity` - Amount to subtract from stock (must be positive)
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - Stock reducido exitosamente
-  - `{:error, :not_found}` - El producto no existe
-  - `{:error, :insufficient_stock}` - Stock insuficiente para la operación
+  - `:ok` - Stock reduced successfully
+  - `{:error, :not_found}` - The product does not exist
+  - `{:error, :insufficient_stock}` - Insufficient stock for the operation
 
-  ## Ejemplo
+  ## Example
 
-      iex> ProductRepository.rest_stock_product("uuid-producto", 5)
+      iex> ProductRepository.rest_stock_product("product-uuid", 5)
       :ok
 
-  ## Notas
+  ## Notes
 
-  La query utiliza `stock >= ^quantity` como condición para garantizar
-  que solo se actualice si hay suficiente stock disponible.
+  The query uses `stock >= ^quantity` as a condition to guarantee
+  that it only updates if there is sufficient stock available.
   """
   @impl true
   @spec rest_stock_product(String.t(), pos_integer()) :: :ok | {:error, term()}
@@ -324,7 +324,7 @@ defmodule FlashSales.Adapters.Postgres.ProductRepository do
     now = DateTime.utc_now() |> DateTime.truncate(:second)
     uuid_binary = uuid_to_binary(product_id)
 
-    # Primero verificamos si el producto existe
+    # First verify if the product exists
     exists_query =
       from p in "products",
         where: p.id == ^uuid_binary,
@@ -338,7 +338,7 @@ defmodule FlashSales.Adapters.Postgres.ProductRepository do
         {:error, :insufficient_stock}
 
       _current_stock ->
-        # Actualización atómica con condición de stock suficiente
+        # Atomic update with sufficient stock condition
         update_query =
           from p in "products",
             where: p.id == ^uuid_binary and p.stock >= ^quantity
@@ -358,19 +358,19 @@ defmodule FlashSales.Adapters.Postgres.ProductRepository do
   end
 
   # ============================================================================
-  # Funciones privadas de conversión
+  # Private conversion functions
   # ============================================================================
 
   @doc false
   @spec to_domain(map()) :: Product.t()
   defp to_domain(row) do
-    # Convertir UUID binario a string si es necesario
+    # Convert binary UUID to string if necessary
     id = case row.id do
       <<_::binary-size(16)>> = binary -> Ecto.UUID.load!(binary)
       string when is_binary(string) -> string
     end
 
-    # Convertir Decimal a float para el dominio
+    # Convert Decimal to float for the domain
     price = case row.price do
       %Decimal{} = d -> Decimal.to_float(d)
       p -> p

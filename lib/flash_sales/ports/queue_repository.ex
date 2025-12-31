@@ -1,61 +1,61 @@
 defmodule FlashSales.Ports.QueueRepository do
   @moduledoc """
-  Behaviour que define el contrato para el repositorio de cola.
+  Behaviour that defines the contract for the queue repository.
 
-  Este módulo establece las operaciones necesarias para gestionar
-  la cola de procesamiento de órdenes. Implementa un patrón FIFO
-  con acknowledgment para garantizar que ninguna orden se pierda.
+  This module establishes the necessary operations to manage
+  the order processing queue. It implements a FIFO pattern
+  with acknowledgment to guarantee that no order is lost.
 
-  ## Arquitectura de la cola
+  ## Queue architecture
 
-  La cola utiliza dos listas en Redis:
+  The queue uses two lists in Redis:
 
-  - `pending` - Órdenes esperando ser procesadas
-  - `processing` - Órdenes siendo procesadas actualmente
+  - `pending` - Orders waiting to be processed
+  - `processing` - Orders currently being processed
 
-  ## Flujo de procesamiento
+  ## Processing flow
 
-  1. `send/1` - Agrega orden a la cola `pending`
-  2. `get/0` - Mueve orden de `pending` a `processing` (BRPOPLPUSH)
-  3. `ack/1` - Remueve orden de `processing` tras éxito
-  4. En caso de fallo, la orden permanece en `processing`
-  5. `recover_stuck_jobs/1` - Devuelve órdenes antiguas a `pending`
+  1. `send/1` - Adds order to the `pending` queue
+  2. `get/0` - Moves order from `pending` to `processing` (BRPOPLPUSH)
+  3. `ack/1` - Removes order from `processing` after success
+  4. In case of failure, the order remains in `processing`
+  5. `recover_stuck_jobs/1` - Returns old orders to `pending`
 
-  ## Funciones requeridas
+  ## Required functions
 
-  - `send/1` - Encola una orden para procesamiento
-  - `get/0` - Obtiene la siguiente orden a procesar
-  - `ack/1` - Confirma procesamiento exitoso
-  - `recover_stuck_jobs/1` - Recupera órdenes atascadas
+  - `send/1` - Enqueues an order for processing
+  - `get/0` - Gets the next order to process
+  - `ack/1` - Confirms successful processing
+  - `recover_stuck_jobs/1` - Recovers stuck orders
 
-  ## Ejemplo de implementación
+  ## Implementation example
 
       defmodule FlashSales.Adapters.RedisQueueRepository do
         @behaviour FlashSales.Ports.QueueRepository
 
         @impl true
-        def send(queue_order), do: # implementación con LPUSH
+        def send(queue_order), do: # implementation with LPUSH
       end
   """
 
   alias FlashSales.Domain.QueueOrder
 
   @doc """
-  Encola una orden para procesamiento asíncrono.
+  Enqueues an order for asynchronous processing.
 
-  La orden se agrega al final de la cola `pending` siguiendo
-  el patrón FIFO (First In, First Out).
+  The order is added to the end of the `pending` queue following
+  the FIFO (First In, First Out) pattern.
 
-  ## Parámetros
+  ## Parameters
 
-  - `queue_order` - Estructura `%QueueOrder{}` con los datos del job
+  - `queue_order` - `%QueueOrder{}` struct with the job data
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - La orden fue encolada exitosamente
-  - `{:error, reason}` - Error al encolar la orden
+  - `:ok` - The order was enqueued successfully
+  - `{:error, reason}` - Error enqueuing the order
 
-  ## Ejemplo
+  ## Example
 
       iex> queue_order = %QueueOrder{
       ...>   order_id: order_uuid,
@@ -70,93 +70,93 @@ defmodule FlashSales.Ports.QueueRepository do
   @callback send(queue_order :: QueueOrder.t()) :: :ok | {:error, term()}
 
   @doc """
-  Obtiene la siguiente orden de la cola para procesar.
+  Gets the next order from the queue to process.
 
-  Utiliza BRPOPLPUSH (o BLMOVE en Redis 6.2+) para mover atómicamente
-  la orden de `pending` a `processing`. Esta operación es bloqueante
-  y esperará hasta que haya una orden disponible.
+  Uses BRPOPLPUSH (or BLMOVE in Redis 6.2+) to atomically move
+  the order from `pending` to `processing`. This operation is blocking
+  and will wait until an order is available.
 
-  ## Retorno
+  ## Return
 
-  - `{:ok, queue_order, raw}` - Orden obtenida exitosamente
-    - `queue_order` - Estructura `%QueueOrder{}` deserializada
-    - `raw` - String JSON original (necesario para `ack/1`)
-  - `{:error, :timeout}` - No hay órdenes disponibles (timeout)
-  - `{:error, reason}` - Error al obtener la orden
+  - `{:ok, queue_order, raw}` - Order obtained successfully
+    - `queue_order` - Deserialized `%QueueOrder{}` struct
+    - `raw` - Original JSON string (needed for `ack/1`)
+  - `{:error, :timeout}` - No orders available (timeout)
+  - `{:error, reason}` - Error getting the order
 
-  ## Ejemplo
+  ## Example
 
       iex> QueueRepository.get()
       {:ok, %QueueOrder{order_id: "...", ...}, "{\"order_id\":\"...\"}"}
 
-  ## Notas de implementación
+  ## Implementation notes
 
-  El valor `raw` debe preservarse exactamente como se recibió de Redis
-  para poder hacer `ack/1` correctamente usando LREM.
+  The `raw` value must be preserved exactly as received from Redis
+  to be able to do `ack/1` correctly using LREM.
   """
   @callback get(redis_conn :: atom()) :: {:ok, QueueOrder.t(), raw :: String.t()} | {:error, term()}
 
   @doc """
-  Confirma el procesamiento exitoso de una orden.
+  Confirms successful processing of an order.
 
-  Remueve la orden de la lista `processing` después de que
-  el worker la haya procesado correctamente.
+  Removes the order from the `processing` list after
+  the worker has processed it correctly.
 
-  ## Parámetros
+  ## Parameters
 
-  - `raw` - String JSON original de la orden (obtenido de `get/0`)
+  - `raw` - Original JSON string of the order (obtained from `get/0`)
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - La orden fue removida exitosamente
-  - `{:error, reason}` - Error al confirmar la orden
+  - `:ok` - The order was removed successfully
+  - `{:error, reason}` - Error confirming the order
 
-  ## Ejemplo
+  ## Example
 
       iex> {:ok, queue_order, raw} = QueueRepository.get()
-      iex> # ... procesar orden ...
+      iex> # ... process order ...
       iex> QueueRepository.ack(raw)
       :ok
 
-  ## Notas de implementación
+  ## Implementation notes
 
-  Usa LREM para remover el elemento exacto de la lista `processing`.
+  Uses LREM to remove the exact element from the `processing` list.
   """
   @callback ack(raw :: String.t()) :: :ok | {:error, term()}
 
   @doc """
-  Recupera órdenes atascadas en procesamiento.
+  Recovers stuck orders in processing.
 
-  Busca órdenes en la lista `processing` que llevan más tiempo
-  del especificado y las devuelve a la cola `pending` para
-  ser reprocesadas.
+  Searches for orders in the `processing` list that have been there
+  longer than the specified time and returns them to the `pending`
+  queue to be reprocessed.
 
-  ## Parámetros
+  ## Parameters
 
-  - `timeout` - Tiempo máximo en milisegundos que una orden puede
-    estar en `processing` antes de considerarse atascada
+  - `timeout` - Maximum time in milliseconds that an order can
+    be in `processing` before being considered stuck
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - Recuperación completada (puede no haber movido ninguna orden)
-  - `{:error, reason}` - Error durante la recuperación
+  - `:ok` - Recovery completed (may not have moved any orders)
+  - `{:error, reason}` - Error during recovery
 
-  ## Ejemplo
+  ## Example
 
-      iex> # Recuperar órdenes atascadas por más de 5 minutos
+      iex> # Recover orders stuck for more than 5 minutes
       iex> QueueRepository.recover_stuck_jobs(300_000)
       :ok
 
-  ## Casos de uso
+  ## Use cases
 
-  - Worker que crashea sin hacer `ack/1`
-  - Timeout de procesamiento excedido
-  - Reinicio del sistema
+  - Worker that crashes without doing `ack/1`
+  - Processing timeout exceeded
+  - System restart
 
-  ## Notas de implementación
+  ## Implementation notes
 
-  Esta función debe ejecutarse periódicamente (ej: cada minuto)
-  por un proceso supervisor para garantizar que no se pierdan órdenes.
+  This function should be executed periodically (e.g., every minute)
+  by a supervisor process to guarantee that no orders are lost.
   """
   @callback recover_stuck_jobs(timeout :: pos_integer()) :: :ok | {:error, term()}
 end

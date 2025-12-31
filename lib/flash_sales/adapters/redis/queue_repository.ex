@@ -1,23 +1,23 @@
 defmodule FlashSales.Adapters.Redis.QueueRepository do
   @moduledoc """
-  Implementación del repositorio de cola usando Redis.
+  Queue repository implementation using Redis.
 
-  Este módulo implementa el behaviour `FlashSales.Ports.QueueRepository`
-  utilizando Redix como cliente de Redis. Proporciona una cola FIFO
-  con acknowledgment para el procesamiento asíncrono de órdenes.
+  This module implements the `FlashSales.Ports.QueueRepository` behaviour
+  using Redix as the Redis client. It provides a FIFO queue
+  with acknowledgment for asynchronous order processing.
 
-  ## Arquitectura de la cola
+  ## Queue architecture
 
-  La cola utiliza dos listas en Redis:
+  The queue uses two lists in Redis:
 
-  - `queue:pending` - Órdenes esperando ser procesadas (LPUSH)
-  - `queue:processing` - Órdenes siendo procesadas actualmente (BRPOPLPUSH)
+  - `queue:pending` - Orders waiting to be processed (LPUSH)
+  - `queue:processing` - Orders currently being processed (BRPOPLPUSH)
 
-  ## Flujo de procesamiento
+  ## Processing flow
 
   ```
   ┌─────────────┐    LPUSH     ┌─────────────┐
-  │   Cliente   │ ──────────▶  │   pending   │
+  │   Client    │ ──────────▶  │   pending   │
   └─────────────┘              └─────────────┘
                                      │
                                BRPOPLPUSH (2s timeout)
@@ -29,26 +29,26 @@ defmodule FlashSales.Adapters.Redis.QueueRepository do
                                      │
                     ┌────────────────┼────────────────┐
                     │                │                │
-                 Éxito            Fallo           Timeout
+                 Success          Failure         Timeout
                     │                │                │
                  LREM             Retry         recover_stuck_jobs
                     │                │                │
                     ▼                ▼                ▼
-               Completado      Re-encolar      Mover a pending
+               Completed       Re-enqueue      Move to pending
   ```
 
-  ## Configuración
+  ## Configuration
 
-  El proceso Redix debe estar registrado con el nombre `:redix`.
+  The Redix process must be registered with the name `:redix`.
 
-  ## Ejemplo de uso
+  ## Usage example
 
       iex> queue_order = QueueOrder.new(%{order_id: "uuid", product_id: "uuid", ...})
       iex> QueueRepository.send(queue_order)
       :ok
 
       iex> {:ok, queue_order, raw} = QueueRepository.get()
-      iex> # ... procesar orden ...
+      iex> # ... process order ...
       iex> QueueRepository.ack(raw)
       :ok
   """
@@ -57,31 +57,31 @@ defmodule FlashSales.Adapters.Redis.QueueRepository do
 
   alias FlashSales.Domain.QueueOrder
 
-  # Nombres de las colas en Redis
+  # Queue names in Redis
   @pending_queue "queue:pending"
   @processing_queue "queue:processing"
 
-  # Timeout para BRPOPLPUSH en segundos (más largo para Redis Cloud)
+  # Timeout for BRPOPLPUSH in seconds (longer for Redis Cloud)
   @pop_timeout 5
 
   @doc """
-  Encola una orden para procesamiento asíncrono.
+  Enqueues an order for asynchronous processing.
 
-  La orden se serializa a JSON y se agrega al inicio de la cola
-  `queue:pending` usando LPUSH. Esto implementa un patrón FIFO
-  cuando se combina con BRPOPLPUSH.
+  The order is serialized to JSON and added to the beginning of the
+  `queue:pending` queue using LPUSH. This implements a FIFO pattern
+  when combined with BRPOPLPUSH.
 
-  ## Parámetros
+  ## Parameters
 
-  - `queue_order` - Estructura `%QueueOrder{}` con los datos del job
+  - `queue_order` - `%QueueOrder{}` struct with the job data
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - La orden fue encolada exitosamente
-  - `{:error, :serialization_failed}` - Error al serializar a JSON
-  - `{:error, reason}` - Error de Redis al encolar
+  - `:ok` - The order was enqueued successfully
+  - `{:error, :serialization_failed}` - Error serializing to JSON
+  - `{:error, reason}` - Redis error when enqueuing
 
-  ## Ejemplo
+  ## Example
 
       iex> queue_order = %QueueOrder{
       ...>   order_id: "550e8400-e29b-41d4-a716-446655440000",
@@ -112,36 +112,36 @@ defmodule FlashSales.Adapters.Redis.QueueRepository do
   end
 
   @doc """
-  Obtiene la siguiente orden de la cola para procesar.
+  Gets the next order from the queue for processing.
 
-  Utiliza BRPOPLPUSH para mover atómicamente la orden de
-  `queue:pending` a `queue:processing`. Esta operación es
-  bloqueante con un timeout de #{@pop_timeout} segundos.
+  Uses BRPOPLPUSH to atomically move the order from
+  `queue:pending` to `queue:processing`. This operation is
+  blocking with a timeout of #{@pop_timeout} seconds.
 
-  ## Retorno
+  ## Return
 
-  - `{:ok, queue_order, raw}` - Orden obtenida exitosamente
-    - `queue_order` - Estructura `%QueueOrder{}` deserializada
-    - `raw` - String JSON original (necesario para `ack/1`)
-  - `{:error, :timeout}` - No hay órdenes disponibles (timeout alcanzado)
-  - `{:error, :deserialization_failed}` - Error al deserializar JSON
-  - `{:error, reason}` - Error de Redis
+  - `{:ok, queue_order, raw}` - Order obtained successfully
+    - `queue_order` - Deserialized `%QueueOrder{}` struct
+    - `raw` - Original JSON string (needed for `ack/1`)
+  - `{:error, :timeout}` - No orders available (timeout reached)
+  - `{:error, :deserialization_failed}` - Error deserializing JSON
+  - `{:error, reason}` - Redis error
 
-  ## Ejemplo
+  ## Example
 
       iex> QueueRepository.get()
       {:ok, %QueueOrder{order_id: "...", ...}, "{\"order_id\":\"...\"}"}
 
-  ## Notas de implementación
+  ## Implementation notes
 
-  - BRPOPLPUSH garantiza que la orden no se pierda si el worker falla
-  - El valor `raw` debe preservarse exactamente para hacer `ack/1`
-  - Si el timeout expira, retorna `{:error, :timeout}`
+  - BRPOPLPUSH guarantees that the order is not lost if the worker fails
+  - The `raw` value must be preserved exactly to perform `ack/1`
+  - If the timeout expires, returns `{:error, :timeout}`
   """
   @impl true
   @spec get(atom()) :: {:ok, QueueOrder.t(), String.t()} | {:error, term()}
   def get(redis_conn \\ :redix) do
-    # Timeout del comando debe ser mayor que el timeout de BRPOPLPUSH (5s) + margen
+    # Command timeout must be greater than BRPOPLPUSH timeout (5s) + margin
     case Redix.command(redis_conn, ["BRPOPLPUSH", @pending_queue, @processing_queue, @pop_timeout], timeout: 10_000) do
       {:ok, nil} ->
         {:error, :timeout}
@@ -161,31 +161,31 @@ defmodule FlashSales.Adapters.Redis.QueueRepository do
   end
 
   @doc """
-  Confirma el procesamiento exitoso de una orden.
+  Confirms the successful processing of an order.
 
-  Remueve la orden de la lista `queue:processing` usando LREM
-  después de que el worker la haya procesado correctamente.
+  Removes the order from the `queue:processing` list using LREM
+  after the worker has processed it correctly.
 
-  ## Parámetros
+  ## Parameters
 
-  - `raw` - String JSON original de la orden (obtenido de `get/0`)
+  - `raw` - Original JSON string of the order (obtained from `get/0`)
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - La orden fue removida exitosamente
-  - `{:error, reason}` - Error de Redis al confirmar
+  - `:ok` - The order was removed successfully
+  - `{:error, reason}` - Redis error when confirming
 
-  ## Ejemplo
+  ## Example
 
       iex> {:ok, queue_order, raw} = QueueRepository.get()
-      iex> # ... procesar orden exitosamente ...
+      iex> # ... process order successfully ...
       iex> QueueRepository.ack(raw)
       :ok
 
-  ## Notas de implementación
+  ## Implementation notes
 
-  - LREM count=1 remueve la primera ocurrencia del valor
-  - Si el valor no existe, LREM retorna 0 (no es un error)
+  - LREM count=1 removes the first occurrence of the value
+  - If the value does not exist, LREM returns 0 (not an error)
   """
   @impl true
   @spec ack(String.t()) :: :ok | {:error, term()}
@@ -200,46 +200,46 @@ defmodule FlashSales.Adapters.Redis.QueueRepository do
   end
 
   @doc """
-  Recupera órdenes atascadas en procesamiento.
+  Recovers stuck orders in processing.
 
-  Busca órdenes en la lista `queue:processing` que llevan más tiempo
-  del especificado y las devuelve a la cola `queue:pending` para
-  ser reprocesadas.
+  Searches for orders in the `queue:processing` list that have been there
+  longer than the specified time and returns them to the `queue:pending`
+  queue to be reprocessed.
 
-  ## Parámetros
+  ## Parameters
 
-  - `timeout_ms` - Tiempo máximo en milisegundos que una orden puede
-    estar en `processing` antes de considerarse atascada
+  - `timeout_ms` - Maximum time in milliseconds that an order can
+    be in `processing` before being considered stuck
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - Recuperación completada (puede no haber movido ninguna orden)
-  - `{:error, reason}` - Error durante la recuperación
+  - `:ok` - Recovery completed (may not have moved any orders)
+  - `{:error, reason}` - Error during recovery
 
-  ## Ejemplo
+  ## Example
 
-      iex> # Recuperar órdenes atascadas por más de 5 minutos (300,000 ms)
+      iex> # Recover orders stuck for more than 5 minutes (300,000 ms)
       iex> QueueRepository.recover_stuck_jobs(300_000)
       :ok
 
-  ## Algoritmo
+  ## Algorithm
 
-  1. Obtiene todas las órdenes en `queue:processing` con LRANGE
-  2. Para cada orden, verifica si `created_at` + timeout < ahora
-  3. Si está atascada:
-     - Remueve de `queue:processing` con LREM
-     - Re-encola en `queue:pending` con LPUSH
+  1. Gets all orders in `queue:processing` with LRANGE
+  2. For each order, checks if `created_at` + timeout < now
+  3. If stuck:
+     - Removes from `queue:processing` with LREM
+     - Re-enqueues in `queue:pending` with LPUSH
 
-  ## Casos de uso
+  ## Use cases
 
-  - Worker que crashea sin hacer `ack/1`
-  - Timeout de procesamiento excedido
-  - Reinicio del sistema
+  - Worker that crashes without calling `ack/1`
+  - Processing timeout exceeded
+  - System restart
 
-  ## Notas de implementación
+  ## Implementation notes
 
-  Esta función debe ejecutarse periódicamente (ej: cada minuto)
-  por un proceso supervisor o un GenServer con `:timer.send_interval/2`.
+  This function should be executed periodically (e.g.: every minute)
+  by a supervisor process or a GenServer with `:timer.send_interval/2`.
   """
   @impl true
   @spec recover_stuck_jobs(pos_integer()) :: :ok | {:error, term()}
@@ -264,10 +264,10 @@ defmodule FlashSales.Adapters.Redis.QueueRepository do
   end
 
   # ============================================================================
-  # Funciones privadas auxiliares
+  # Private helper functions
   # ============================================================================
 
-  # Verifica si un job está atascado y lo recupera si es necesario
+  # Checks if a job is stuck and recovers it if necessary
   @spec recover_if_stuck(String.t(), DateTime.t(), integer()) :: :ok
   defp recover_if_stuck(raw, now, timeout_seconds) do
     case QueueOrder.from_json(raw) do
@@ -279,14 +279,14 @@ defmodule FlashSales.Adapters.Redis.QueueRepository do
         :ok
 
       {:error, _reason} ->
-        # Si no podemos deserializar, lo movemos a pending de todos modos
-        # para que sea reprocesado o falle de forma controlada
+        # If we can't deserialize, we move it to pending anyway
+        # so it can be reprocessed or fail in a controlled manner
         move_to_pending(raw)
         :ok
     end
   end
 
-  # Verifica si un job ha excedido el timeout
+  # Checks if a job has exceeded the timeout
   @spec is_stuck?(QueueOrder.t(), DateTime.t(), integer()) :: boolean()
   defp is_stuck?(%QueueOrder{created_at: nil}, _now, _timeout_seconds), do: true
 
@@ -295,20 +295,20 @@ defmodule FlashSales.Adapters.Redis.QueueRepository do
     diff > timeout_seconds
   end
 
-  # Mueve un job de processing a pending
+  # Moves a job from processing to pending
   @spec move_to_pending(String.t()) :: :ok | {:error, term()}
   defp move_to_pending(raw) do
-    # Primero removemos de processing
+    # First remove from processing
     case Redix.command(:redix, ["LREM", @processing_queue, 1, raw]) do
       {:ok, removed} when removed > 0 ->
-        # Solo re-encolamos si efectivamente lo removimos
+        # Only re-enqueue if we actually removed it
         case Redix.command(:redix, ["LPUSH", @pending_queue, raw]) do
           {:ok, _length} -> :ok
           {:error, reason} -> {:error, reason}
         end
 
       {:ok, 0} ->
-        # El job ya no estaba en processing (posiblemente ya fue procesado)
+        # The job was no longer in processing (possibly already processed)
         :ok
 
       {:error, reason} ->

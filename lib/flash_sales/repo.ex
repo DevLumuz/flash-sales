@@ -1,20 +1,20 @@
 # =============================================================================
-# Repo.ex - Repositorio Ecto para PostgreSQL
+# Repo.ex - Ecto repository for PostgreSQL
 # =============================================================================
-# Este módulo define el repositorio principal de la aplicación que maneja
-# todas las operaciones de base de datos con PostgreSQL.
+# This module defines the main application repository that handles
+# all database operations with PostgreSQL.
 # =============================================================================
 
 defmodule FlashSales.Repo do
   @moduledoc """
-  Repositorio Ecto para la base de datos PostgreSQL.
+  Ecto repository for the PostgreSQL database.
 
-  Este módulo es el punto de entrada para todas las operaciones de base de datos.
-  Utiliza un pool de conexiones para manejar múltiples queries concurrentes.
+  This module is the entry point for all database operations.
+  It uses a connection pool to handle multiple concurrent queries.
 
-  ## Configuración
+  ## Configuration
 
-  La configuración se define en `config/dev.exs` y `config/runtime.exs`:
+  Configuration is defined in `config/dev.exs` and `config/runtime.exs`:
 
       config :flash_sales, FlashSales.Repo,
         username: "postgres",
@@ -23,20 +23,20 @@ defmodule FlashSales.Repo do
         database: "flash_sales_dev",
         pool_size: 10
 
-  ## Uso
+  ## Usage
 
-      # Queries simples
+      # Simple queries
       FlashSales.Repo.all(from p in "products", select: p.name)
 
-      # Transacciones
+      # Transactions
       FlashSales.Repo.transaction(fn ->
-        # operaciones atómicas
+        # atomic operations
       end)
 
-  ## Pool de conexiones
+  ## Connection pool
 
-  El pool de conexiones permite reutilizar conexiones a la base de datos,
-  mejorando el rendimiento en escenarios de alta concurrencia.
+  The connection pool allows reusing database connections,
+  improving performance in high concurrency scenarios.
   """
 
   use Ecto.Repo,

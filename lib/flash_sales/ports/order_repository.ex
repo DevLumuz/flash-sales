@@ -1,52 +1,52 @@
 defmodule FlashSales.Ports.OrderRepository do
   @moduledoc """
-  Behaviour que define el contrato para el repositorio de órdenes.
+  Behaviour that defines the contract for the order repository.
 
-  Este módulo establece las operaciones necesarias para gestionar
-  órdenes de compra en el sistema de flash sales. Las órdenes siguen
-  un ciclo de vida: PENDING → CONFIRMED | FAILED.
+  This module establishes the necessary operations to manage
+  purchase orders in the flash sales system. Orders follow
+  a lifecycle: PENDING → CONFIRMED | FAILED.
 
-  ## Estados de una orden
+  ## Order states
 
-  - `PENDING` - Orden creada, esperando procesamiento
-  - `CONFIRMED` - Orden procesada exitosamente
-  - `FAILED` - Orden falló durante el procesamiento
+  - `PENDING` - Order created, waiting for processing
+  - `CONFIRMED` - Order processed successfully
+  - `FAILED` - Order failed during processing
 
-  ## Funciones requeridas
+  ## Required functions
 
-  - `create/1` - Crea una nueva orden
-  - `get_by_id/1` - Obtiene una orden por su ID
-  - `update/1` - Actualiza una orden existente
-  - `set_status/2` - Cambia el estado de una orden
+  - `create/1` - Creates a new order
+  - `get_by_id/1` - Gets an order by its ID
+  - `update/1` - Updates an existing order
+  - `set_status/2` - Changes an order's status
 
-  ## Ejemplo de implementación
+  ## Implementation example
 
       defmodule FlashSales.Adapters.PostgresOrderRepository do
         @behaviour FlashSales.Ports.OrderRepository
 
         @impl true
-        def create(order), do: # implementación
+        def create(order), do: # implementation
       end
   """
 
   alias FlashSales.Domain.Order
 
   @doc """
-  Crea una nueva orden en el repositorio.
+  Creates a new order in the repository.
 
-  La orden se crea inicialmente con estado PENDING y será procesada
-  de forma asíncrona por los workers.
+  The order is initially created with PENDING status and will be processed
+  asynchronously by the workers.
 
-  ## Parámetros
+  ## Parameters
 
-  - `order` - Estructura `%Order{}` con los datos de la orden
+  - `order` - `%Order{}` struct with the order data
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - La orden fue creada exitosamente
-  - `{:error, reason}` - Error al crear la orden
+  - `:ok` - Order was created successfully
+  - `{:error, reason}` - Error creating the order
 
-  ## Ejemplo
+  ## Example
 
       iex> order = %Order{
       ...>   id: uuid,
@@ -61,19 +61,19 @@ defmodule FlashSales.Ports.OrderRepository do
   @callback create(order :: Order.t()) :: :ok | {:error, term()}
 
   @doc """
-  Obtiene una orden por su identificador único.
+  Gets an order by its unique identifier.
 
-  ## Parámetros
+  ## Parameters
 
-  - `order_id` - UUID de la orden a buscar
+  - `order_id` - UUID of the order to find
 
-  ## Retorno
+  ## Return
 
-  - `{:ok, order}` - Orden encontrada
-  - `{:error, :not_found}` - La orden no existe
-  - `{:error, reason}` - Error al buscar la orden
+  - `{:ok, order}` - Order found
+  - `{:error, :not_found}` - Order doesn't exist
+  - `{:error, reason}` - Error finding the order
 
-  ## Ejemplo
+  ## Example
 
       iex> OrderRepository.get_by_id("550e8400-e29b-41d4-a716-446655440000")
       {:ok, %Order{id: "550e8400-e29b-41d4-a716-446655440000", status: "PENDING", ...}}
@@ -81,22 +81,22 @@ defmodule FlashSales.Ports.OrderRepository do
   @callback get_by_id(order_id :: String.t()) :: {:ok, Order.t()} | {:error, term()}
 
   @doc """
-  Actualiza una orden existente en el repositorio.
+  Updates an existing order in the repository.
 
-  Permite actualizar todos los campos de la orden excepto el ID
-  y created_at. Útil para actualizar múltiples campos a la vez.
+  Allows updating all order fields except ID
+  and created_at. Useful for updating multiple fields at once.
 
-  ## Parámetros
+  ## Parameters
 
-  - `order` - Estructura `%Order{}` con los datos actualizados
+  - `order` - `%Order{}` struct with the updated data
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - La orden fue actualizada exitosamente
-  - `{:error, :not_found}` - La orden no existe
-  - `{:error, reason}` - Error al actualizar la orden
+  - `:ok` - Order was updated successfully
+  - `{:error, :not_found}` - Order doesn't exist
+  - `{:error, reason}` - Error updating the order
 
-  ## Ejemplo
+  ## Example
 
       iex> order = %Order{id: uuid, status: "CONFIRMED", ...}
       iex> OrderRepository.update(order)
@@ -105,24 +105,24 @@ defmodule FlashSales.Ports.OrderRepository do
   @callback update(order :: Order.t()) :: :ok | {:error, term()}
 
   @doc """
-  Cambia el estado de una orden.
+  Changes an order's status.
 
-  Operación optimizada para cambiar únicamente el estado de una orden
-  sin necesidad de cargar y actualizar toda la estructura.
+  Optimized operation to change only the status of an order
+  without needing to load and update the entire struct.
 
-  ## Parámetros
+  ## Parameters
 
-  - `order_id` - UUID de la orden
-  - `status` - Nuevo estado ("PENDING", "CONFIRMED", "FAILED")
+  - `order_id` - Order UUID
+  - `status` - New status ("PENDING", "CONFIRMED", "FAILED")
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - El estado fue actualizado exitosamente
-  - `{:error, :not_found}` - La orden no existe
-  - `{:error, :invalid_status}` - Estado inválido
-  - `{:error, reason}` - Error al actualizar el estado
+  - `:ok` - Status was updated successfully
+  - `{:error, :not_found}` - Order doesn't exist
+  - `{:error, :invalid_status}` - Invalid status
+  - `{:error, reason}` - Error updating status
 
-  ## Ejemplo
+  ## Example
 
       iex> OrderRepository.set_status("550e8400-e29b-41d4-a716-446655440000", "CONFIRMED")
       :ok

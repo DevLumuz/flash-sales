@@ -1,44 +1,44 @@
 defmodule FlashSales.Ports.ProductRepository do
   @moduledoc """
-  Behaviour que define el contrato para el repositorio de productos.
+  Behaviour that defines the contract for the product repository.
 
-  Este módulo establece las operaciones CRUD necesarias para gestionar
-  productos en el sistema de flash sales. Las implementaciones concretas
-  pueden usar PostgreSQL, memoria, o cualquier otro almacenamiento.
+  This module establishes the necessary CRUD operations to manage
+  products in the flash sales system. Concrete implementations
+  can use PostgreSQL, memory, or any other storage.
 
-  ## Funciones requeridas
+  ## Required functions
 
-  - `save/1` - Guarda un nuevo producto
-  - `get_by_id/1` - Obtiene un producto por su ID
-  - `update/1` - Actualiza un producto existente
-  - `delete/1` - Elimina un producto (soft delete cambiando status a DELETED)
-  - `rest_stock_product/2` - Reduce el stock de un producto
+  - `save/1` - Saves a new product
+  - `get_by_id/1` - Gets a product by its ID
+  - `update/1` - Updates an existing product
+  - `delete/1` - Deletes a product (soft delete by changing status to DELETED)
+  - `rest_stock_product/2` - Decrements a product's stock
 
-  ## Ejemplo de implementación
+  ## Implementation example
 
       defmodule FlashSales.Adapters.PostgresProductRepository do
         @behaviour FlashSales.Ports.ProductRepository
 
         @impl true
-        def save(product), do: # implementación
+        def save(product), do: # implementation
       end
   """
 
   alias FlashSales.Domain.Product
 
   @doc """
-  Guarda un nuevo producto en el repositorio.
+  Saves a new product in the repository.
 
-  ## Parámetros
+  ## Parameters
 
-  - `product` - Estructura `%Product{}` con los datos del producto a guardar
+  - `product` - `%Product{}` struct with the product data to save
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - El producto fue guardado exitosamente
-  - `{:error, reason}` - Error al guardar el producto
+  - `:ok` - Product was saved successfully
+  - `{:error, reason}` - Error saving the product
 
-  ## Ejemplo
+  ## Example
 
       iex> product = %Product{id: uuid, name: "iPhone", price: 999.99, stock: 100}
       iex> ProductRepository.save(product)
@@ -47,19 +47,19 @@ defmodule FlashSales.Ports.ProductRepository do
   @callback save(product :: Product.t()) :: :ok | {:error, term()}
 
   @doc """
-  Obtiene un producto por su identificador único.
+  Gets a product by its unique identifier.
 
-  ## Parámetros
+  ## Parameters
 
-  - `product_id` - UUID del producto a buscar
+  - `product_id` - UUID of the product to find
 
-  ## Retorno
+  ## Return
 
-  - `{:ok, product}` - Producto encontrado
-  - `{:error, :not_found}` - El producto no existe
-  - `{:error, reason}` - Error al buscar el producto
+  - `{:ok, product}` - Product found
+  - `{:error, :not_found}` - Product doesn't exist
+  - `{:error, reason}` - Error finding the product
 
-  ## Ejemplo
+  ## Example
 
       iex> ProductRepository.get_by_id("550e8400-e29b-41d4-a716-446655440000")
       {:ok, %Product{id: "550e8400-e29b-41d4-a716-446655440000", name: "iPhone", ...}}
@@ -67,22 +67,22 @@ defmodule FlashSales.Ports.ProductRepository do
   @callback get_by_id(product_id :: String.t()) :: {:ok, Product.t()} | {:error, term()}
 
   @doc """
-  Actualiza un producto existente en el repositorio.
+  Updates an existing product in the repository.
 
-  El producto debe existir previamente. Se actualizan todos los campos
-  excepto el ID y created_at.
+  The product must exist previously. All fields are updated
+  except ID and created_at.
 
-  ## Parámetros
+  ## Parameters
 
-  - `product` - Estructura `%Product{}` con los datos actualizados
+  - `product` - `%Product{}` struct with the updated data
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - El producto fue actualizado exitosamente
-  - `{:error, :not_found}` - El producto no existe
-  - `{:error, reason}` - Error al actualizar el producto
+  - `:ok` - Product was updated successfully
+  - `{:error, :not_found}` - Product doesn't exist
+  - `{:error, reason}` - Error updating the product
 
-  ## Ejemplo
+  ## Example
 
       iex> product = %Product{id: uuid, name: "iPhone Pro", price: 1099.99, stock: 50}
       iex> ProductRepository.update(product)
@@ -91,23 +91,23 @@ defmodule FlashSales.Ports.ProductRepository do
   @callback update(product :: Product.t()) :: :ok | {:error, term()}
 
   @doc """
-  Elimina un producto del repositorio.
+  Deletes a product from the repository.
 
-  Realiza un soft delete cambiando el status del producto a 'DELETED'.
-  El producto permanece en la base de datos pero no estará disponible
-  para operaciones de venta.
+  Performs a soft delete by changing the product status to 'DELETED'.
+  The product remains in the database but won't be available
+  for sale operations.
 
-  ## Parámetros
+  ## Parameters
 
-  - `product_id` - UUID del producto a eliminar
+  - `product_id` - UUID of the product to delete
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - El producto fue eliminado exitosamente
-  - `{:error, :not_found}` - El producto no existe
-  - `{:error, reason}` - Error al eliminar el producto
+  - `:ok` - Product was deleted successfully
+  - `{:error, :not_found}` - Product doesn't exist
+  - `{:error, reason}` - Error deleting the product
 
-  ## Ejemplo
+  ## Example
 
       iex> ProductRepository.delete("550e8400-e29b-41d4-a716-446655440000")
       :ok
@@ -115,25 +115,25 @@ defmodule FlashSales.Ports.ProductRepository do
   @callback delete(product_id :: String.t()) :: :ok | {:error, term()}
 
   @doc """
-  Reduce el stock de un producto.
+  Decrements a product's stock.
 
-  Esta operación debe ser atómica para evitar condiciones de carrera
-  en escenarios de alta concurrencia. Utiliza SELECT FOR UPDATE o
-  mecanismos similares para garantizar consistencia.
+  This operation must be atomic to avoid race conditions
+  in high concurrency scenarios. Uses SELECT FOR UPDATE or
+  similar mechanisms to guarantee consistency.
 
-  ## Parámetros
+  ## Parameters
 
-  - `product_id` - UUID del producto
-  - `quantity` - Cantidad a restar del stock (debe ser positivo)
+  - `product_id` - Product UUID
+  - `quantity` - Amount to subtract from stock (must be positive)
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - El stock fue reducido exitosamente
-  - `{:error, :not_found}` - El producto no existe
-  - `{:error, :insufficient_stock}` - Stock insuficiente para la operación
-  - `{:error, reason}` - Error al reducir el stock
+  - `:ok` - Stock was successfully decremented
+  - `{:error, :not_found}` - Product doesn't exist
+  - `{:error, :insufficient_stock}` - Insufficient stock for the operation
+  - `{:error, reason}` - Error decrementing stock
 
-  ## Ejemplo
+  ## Example
 
       iex> ProductRepository.rest_stock_product("550e8400-e29b-41d4-a716-446655440000", 5)
       :ok

@@ -1,39 +1,39 @@
 defmodule FlashSales.Services.OrderWorker do
   @moduledoc """
-  GenServer que procesa órdenes de la cola de forma asíncrona.
+  GenServer that processes orders from the queue asynchronously.
 
-  Este worker implementa el patrón de procesamiento confiable de mensajes:
-  1. Obtiene jobs de la cola Redis (BRPOPLPUSH: pending → processing)
-  2. Procesa cada orden dentro de una transacción Ecto
-  3. Confirma la orden y decrementa stock en DB
-  4. Hace ACK del job si todo sale bien
-  5. En caso de fallo, hace rollback del stock en caché y marca la orden como FAILED
+  This worker implements the reliable message processing pattern:
+  1. Gets jobs from the Redis queue (BRPOPLPUSH: pending → processing)
+  2. Processes each order within an Ecto transaction
+  3. Confirms the order and decrements stock in DB
+  4. ACKs the job if everything succeeds
+  5. On failure, rolls back stock in cache and marks the order as FAILED
 
-  ## Arquitectura
+  ## Architecture
 
-  El worker corre como un proceso OTP supervisado que continuamente
-  consume mensajes de la cola. Utiliza `handle_info/2` para el loop
-  de procesamiento, permitiendo que el proceso responda a otros mensajes.
+  The worker runs as a supervised OTP process that continuously
+  consumes messages from the queue. It uses `handle_info/2` for the
+  processing loop, allowing the process to respond to other messages.
 
-  ## Garantías de procesamiento
+  ## Processing guarantees
 
-  - **At-least-once delivery**: Los jobs permanecen en `processing` hasta ACK
-  - **Transacciones ACID**: Cambios en DB son atómicos con SELECT FOR UPDATE
-  - **Rollback automático**: Fallas restauran el stock en caché
-  - **Recuperación de jobs**: Jobs atascados pueden recuperarse
+  - **At-least-once delivery**: Jobs remain in `processing` until ACK
+  - **ACID transactions**: DB changes are atomic with SELECT FOR UPDATE
+  - **Automatic rollback**: Failures restore stock in cache
+  - **Job recovery**: Stuck jobs can be recovered
 
-  ## Configuración
+  ## Configuration
 
-  El worker puede configurarse con:
-  - `:poll_interval` - Intervalo entre intentos de obtener jobs (default: 1000ms)
-  - `:name` - Nombre del proceso (default: __MODULE__)
+  The worker can be configured with:
+  - `:poll_interval` - Interval between job fetch attempts (default: 1000ms)
+  - `:name` - Process name (default: __MODULE__)
 
-  ## Ejemplo de uso
+  ## Usage example
 
-      # Iniciar el worker (normalmente desde el supervisor)
+      # Start the worker (normally from the supervisor)
       {:ok, pid} = OrderWorker.start_link([])
 
-      # El worker automáticamente comienza a procesar órdenes
+      # The worker automatically starts processing orders
   """
 
   use GenServer
@@ -44,30 +44,30 @@ defmodule FlashSales.Services.OrderWorker do
 
   require Logger
 
-  # Intervalo de polling por defecto (1 segundo)
+  # Default polling interval (1 second)
   @default_poll_interval 1_000
 
   # ============================================================================
-  # API Pública
+  # Public API
   # ============================================================================
 
   @doc """
-  Inicia el worker de procesamiento de órdenes.
+  Starts the order processing worker.
 
-  ## Opciones
+  ## Options
 
-  - `:name` - Nombre del proceso GenServer (default: `#{__MODULE__}`)
-  - `:poll_interval` - Intervalo en ms entre intentos de obtener jobs (default: 1000)
+  - `:name` - GenServer process name (default: `#{__MODULE__}`)
+  - `:poll_interval` - Interval in ms between job fetch attempts (default: 1000)
 
-  ## Ejemplo
+  ## Example
 
-      # Iniciar con nombre por defecto
+      # Start with default name
       {:ok, pid} = OrderWorker.start_link([])
 
-      # Iniciar con nombre personalizado
+      # Start with custom name
       {:ok, pid} = OrderWorker.start_link(name: :order_worker_1)
 
-      # Iniciar con intervalo personalizado
+      # Start with custom interval
       {:ok, pid} = OrderWorker.start_link(poll_interval: 500)
   """
   @spec start_link(keyword()) :: GenServer.on_start()
@@ -77,13 +77,13 @@ defmodule FlashSales.Services.OrderWorker do
   end
 
   @doc """
-  Detiene el worker de forma ordenada.
+  Stops the worker gracefully.
 
-  ## Parámetros
+  ## Parameters
 
-  - `server` - PID o nombre del proceso (default: `#{__MODULE__}`)
+  - `server` - PID or process name (default: `#{__MODULE__}`)
 
-  ## Ejemplo
+  ## Example
 
       OrderWorker.stop()
       OrderWorker.stop(:order_worker_1)
@@ -94,21 +94,21 @@ defmodule FlashSales.Services.OrderWorker do
   end
 
   # ============================================================================
-  # Callbacks de GenServer
+  # GenServer callbacks
   # ============================================================================
 
   @impl true
   @doc false
   def init(opts) do
     poll_interval = Keyword.get(opts, :poll_interval, @default_poll_interval)
-    
-    # Extraer el número del worker del nombre para usar su conexión Redis dedicada
+
+    # Extract worker number from name to use its dedicated Redis connection
     worker_name = Keyword.get(opts, :name, __MODULE__)
     worker_num = case Atom.to_string(worker_name) do
       "order_worker_" <> num -> String.to_integer(num)
       _ -> 1
     end
-    
+
     redis_conn = :"redix_worker_#{worker_num}"
 
     state = %{
@@ -119,9 +119,9 @@ defmodule FlashSales.Services.OrderWorker do
       redis_conn: redis_conn
     }
 
-    Logger.info("OrderWorker #{worker_num} iniciado (Redis: #{redis_conn})")
+    Logger.info("OrderWorker #{worker_num} started (Redis: #{redis_conn})")
 
-    # Programar el primer ciclo de procesamiento
+    # Schedule the first processing cycle
     schedule_process(0)
 
     {:ok, state}
@@ -130,7 +130,7 @@ defmodule FlashSales.Services.OrderWorker do
   @impl true
   @doc false
   def handle_info(:process, %{processing: true} = state) do
-    # Ya estamos procesando, ignorar
+    # Already processing, ignore
     {:noreply, state}
   end
 
@@ -139,29 +139,29 @@ defmodule FlashSales.Services.OrderWorker do
     new_state = %{state | processing: true}
     redis_conn = state.redis_conn
 
-    # Intentar obtener y procesar un job de la cola usando conexión dedicada
+    # Try to get and process a job from the queue using dedicated connection
     final_state =
       case QueueRepository.get(redis_conn) do
         {:ok, queue_order, raw} ->
-          Logger.debug("Job obtenido de la cola: #{queue_order.order_id}")
+          Logger.debug("Job obtained from queue: #{queue_order.order_id}")
           process_order(queue_order, raw, new_state)
 
         {:error, :timeout} ->
-          # No hay jobs disponibles, continuar esperando
-          Logger.debug("No hay jobs en la cola, esperando...")
+          # No jobs available, continue waiting
+          Logger.debug("No jobs in queue, waiting...")
           new_state
 
         {:error, :empty} ->
-          # Cola vacía
-          Logger.debug("Cola vacía, esperando...")
+          # Empty queue
+          Logger.debug("Queue empty, waiting...")
           new_state
 
         {:error, reason} ->
-          Logger.error("Error al obtener job de la cola: #{inspect(reason)}")
+          Logger.error("Error getting job from queue: #{inspect(reason)}")
           new_state
       end
 
-    # Programar siguiente ciclo de procesamiento
+    # Schedule next processing cycle
     schedule_process(final_state.poll_interval)
 
     {:noreply, %{final_state | processing: false}}
@@ -169,7 +169,7 @@ defmodule FlashSales.Services.OrderWorker do
 
   @impl true
   def handle_info(msg, state) do
-    Logger.warning("OrderWorker recibió mensaje inesperado: #{inspect(msg)}")
+    Logger.warning("OrderWorker received unexpected message: #{inspect(msg)}")
     {:noreply, state}
   end
 
@@ -177,15 +177,15 @@ defmodule FlashSales.Services.OrderWorker do
   @doc false
   def terminate(reason, state) do
     Logger.info(
-      "OrderWorker terminando. Razón: #{inspect(reason)}. " <>
-        "Procesados: #{state.processed_count}, Fallidos: #{state.failed_count}"
+      "OrderWorker terminating. Reason: #{inspect(reason)}. " <>
+        "Processed: #{state.processed_count}, Failed: #{state.failed_count}"
     )
 
     :ok
   end
 
   # ============================================================================
-  # Funciones privadas de procesamiento
+  # Private processing functions
   # ============================================================================
 
   @spec schedule_process(non_neg_integer()) :: reference()
@@ -195,37 +195,37 @@ defmodule FlashSales.Services.OrderWorker do
 
   @spec process_order(QueueOrder.t(), String.t(), map()) :: map()
   defp process_order(queue_order, raw, state) do
-    Logger.info("Procesando orden #{queue_order.order_id}")
+    Logger.info("Processing order #{queue_order.order_id}")
 
     case execute_order_transaction(queue_order) do
       :ok ->
-        # Éxito - hacer ACK del job
+        # Success - ACK the job
         case QueueRepository.ack(raw) do
           :ok ->
-            Logger.info("Orden #{queue_order.order_id} procesada y confirmada exitosamente")
+            Logger.info("Order #{queue_order.order_id} processed and confirmed successfully")
 
           {:error, ack_error} ->
-            Logger.error("Error al hacer ACK de orden #{queue_order.order_id}: #{inspect(ack_error)}")
+            Logger.error("Error ACKing order #{queue_order.order_id}: #{inspect(ack_error)}")
         end
 
         %{state | processed_count: state.processed_count + 1}
 
       {:error, reason} ->
-        Logger.error("Error al procesar orden #{queue_order.order_id}: #{inspect(reason)}")
+        Logger.error("Error processing order #{queue_order.order_id}: #{inspect(reason)}")
 
-        # Rollback del stock en caché
+        # Rollback stock in cache
         rollback_cache_stock(queue_order.product_id, queue_order.quantity)
 
-        # Marcar orden como FAILED
+        # Mark order as FAILED
         mark_order_failed(queue_order.order_id)
 
-        # Hacer ACK para remover de processing (el job falló definitivamente)
+        # ACK to remove from processing (the job failed definitively)
         case QueueRepository.ack(raw) do
           :ok ->
-            Logger.debug("Job fallido removido de processing")
+            Logger.debug("Failed job removed from processing")
 
           {:error, ack_error} ->
-            Logger.error("Error al hacer ACK de job fallido: #{inspect(ack_error)}")
+            Logger.error("Error ACKing failed job: #{inspect(ack_error)}")
         end
 
         %{state | failed_count: state.failed_count + 1}
@@ -234,46 +234,46 @@ defmodule FlashSales.Services.OrderWorker do
 
   @spec execute_order_transaction(QueueOrder.t()) :: :ok | {:error, term()}
   defp execute_order_transaction(queue_order) do
-    # Ejecutar dentro de una transacción Ecto
+    # Execute within an Ecto transaction
     FlashSales.Repo.transaction(fn ->
-      # Paso 1: Obtener producto con bloqueo FOR UPDATE
+      # Step 1: Get product with FOR UPDATE lock
       case get_product_with_lock(queue_order.product_id) do
         {:ok, product} ->
-          # Paso 2: Validar stock disponible
+          # Step 2: Validate available stock
           case validate_stock(product, queue_order.quantity) do
             :ok ->
-              # Paso 3: Actualizar estado de orden a CONFIRMED
+              # Step 3: Update order status to CONFIRMED
               case confirm_order(queue_order.order_id) do
                 :ok ->
-                  # Paso 4: Decrementar stock en DB
+                  # Step 4: Decrement stock in DB
                   case decrement_db_stock(queue_order.product_id, queue_order.quantity) do
                     :ok ->
                       Logger.info(
-                        "Transacción completada para orden #{queue_order.order_id}"
+                        "Transaction completed for order #{queue_order.order_id}"
                       )
 
                       :ok
 
                     {:error, reason} ->
-                      Logger.error("Error al decrementar stock en DB: #{inspect(reason)}")
+                      Logger.error("Error decrementing stock in DB: #{inspect(reason)}")
                       FlashSales.Repo.rollback(reason)
                   end
 
                 {:error, reason} ->
-                  Logger.error("Error al confirmar orden: #{inspect(reason)}")
+                  Logger.error("Error confirming order: #{inspect(reason)}")
                   FlashSales.Repo.rollback(reason)
               end
 
             {:error, reason} ->
               Logger.warning(
-                "Stock insuficiente para orden #{queue_order.order_id}: #{inspect(reason)}"
+                "Insufficient stock for order #{queue_order.order_id}: #{inspect(reason)}"
               )
 
               FlashSales.Repo.rollback(reason)
           end
 
         {:error, reason} ->
-          Logger.error("Error al obtener producto con lock: #{inspect(reason)}")
+          Logger.error("Error getting product with lock: #{inspect(reason)}")
           FlashSales.Repo.rollback(reason)
       end
     end)
@@ -286,8 +286,8 @@ defmodule FlashSales.Services.OrderWorker do
 
   @spec get_product_with_lock(String.t()) :: {:ok, map()} | {:error, term()}
   defp get_product_with_lock(product_id) do
-    # Usar SELECT FOR UPDATE para bloquear el registro
-    # Esto previene condiciones de carrera entre workers
+    # Use SELECT FOR UPDATE to lock the record
+    # This prevents race conditions between workers
     ProductRepository.get_by_id_for_update(product_id)
   end
 
@@ -311,19 +311,19 @@ defmodule FlashSales.Services.OrderWorker do
   end
 
   # ============================================================================
-  # Funciones privadas de rollback y manejo de errores
+  # Private rollback and error handling functions
   # ============================================================================
 
   @spec rollback_cache_stock(String.t(), pos_integer()) :: :ok | {:error, term()}
   defp rollback_cache_stock(product_id, quantity) do
     case CacheRepository.sum_stock_product(product_id, quantity) do
       :ok ->
-        Logger.info("Rollback de stock en caché exitoso: producto #{product_id}, +#{quantity}")
+        Logger.info("Cache stock rollback successful: product #{product_id}, +#{quantity}")
         :ok
 
       {:error, reason} ->
         Logger.error(
-          "Error en rollback de stock en caché para producto #{product_id}: #{inspect(reason)}"
+          "Error in cache stock rollback for product #{product_id}: #{inspect(reason)}"
         )
 
         {:error, reason}
@@ -334,11 +334,11 @@ defmodule FlashSales.Services.OrderWorker do
   defp mark_order_failed(order_id) do
     case OrderRepository.set_status(order_id, "FAILED") do
       :ok ->
-        Logger.info("Orden #{order_id} marcada como FAILED")
+        Logger.info("Order #{order_id} marked as FAILED")
         :ok
 
       {:error, reason} ->
-        Logger.error("Error al marcar orden #{order_id} como FAILED: #{inspect(reason)}")
+        Logger.error("Error marking order #{order_id} as FAILED: #{inspect(reason)}")
         {:error, reason}
     end
   end

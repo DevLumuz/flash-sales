@@ -1,62 +1,62 @@
 # =============================================================================
-# Router.ex - Definición de rutas de la API
+# Router.ex - API route definitions
 # =============================================================================
-# Este módulo define todas las rutas HTTP de la aplicación y los pipelines
-# de procesamiento que se aplican a cada grupo de rutas.
+# This module defines all HTTP routes for the application and the processing
+# pipelines that are applied to each route group.
 # =============================================================================
 
 defmodule FlashSalesWeb.Router do
   @moduledoc """
-  Router principal de la API Flash Sales.
+  Main router for the Flash Sales API.
 
-  Define las rutas HTTP y los pipelines de procesamiento.
-  Todas las rutas son para una API JSON (sin vistas HTML).
+  Defines HTTP routes and processing pipelines.
+  All routes are for a JSON API (no HTML views).
 
-  ## Rutas disponibles
+  ## Available routes
 
-  ### Productos
-  - `POST /api/products` - Crear un nuevo producto
-  - `GET /api/products/:id` - Obtener un producto por ID
-  - `GET /api/products/:id/stock` - Obtener el stock de un producto
+  ### Products
+  - `POST /api/products` - Create a new product
+  - `GET /api/products/:id` - Get a product by ID
+  - `GET /api/products/:id/stock` - Get a product's stock
 
-  ### Órdenes
-  - `POST /api/orders` - Crear una nueva orden
+  ### Orders
+  - `POST /api/orders` - Create a new order
 
   ## Pipelines
 
-  - `:api` - Pipeline para requests de API JSON
-    - Acepta solo content-type application/json
-    - No incluye protección CSRF (no hay sesiones)
+  - `:api` - Pipeline for JSON API requests
+    - Accepts only content-type application/json
+    - Does not include CSRF protection (no sessions)
   """
 
   use FlashSalesWeb, :router
 
-  # Pipeline para requests de API
-  # Configura los plugs específicos para una API JSON
+  # Pipeline for API requests
+  # Configures plugs specific to a JSON API
   pipeline :api do
     plug :accepts, ["json"]
   end
 
-  # Rutas de la API
+  # API routes
   scope "/api", FlashSalesWeb do
     pipe_through :api
 
-    # Rutas de productos
-    # POST /api/products - Crear producto
+    # Product routes
+    # POST /api/products - Create product
     post "/products", ProductController, :create
 
-    # GET /api/products/:id - Obtener producto
+    # GET /api/products/:id - Get product
     get "/products/:id", ProductController, :show
 
-    # GET /api/products/:id/stock - Obtener stock del producto
+    # GET /api/products/:id/stock - Get product stock
     get "/products/:id/stock", ProductController, :stock
 
-    # Rutas de órdenes
-    # POST /api/orders - Crear orden
+    # Order routes
+    # POST /api/orders - Create order
     post "/orders", OrderController, :create
   end
 
-  # Ruta de health check (útil para load balancers y Kubernetes)
+  # Health check route (useful for load balancers and Kubernetes)
   scope "/", FlashSalesWeb do
     pipe_through :api
 

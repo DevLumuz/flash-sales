@@ -1,28 +1,28 @@
 # =============================================================================
-# Application.ex - Módulo principal de la aplicación OTP
+# Application.ex - Main OTP application module
 # =============================================================================
-# Este módulo define el árbol de supervisión de la aplicación Flash Sales.
-# Inicia todos los procesos necesarios: Repo, Redis, PubSub, Endpoint y Workers.
+# This module defines the supervision tree for the Flash Sales application.
+# It starts all necessary processes: Repo, Redis, PubSub, Endpoint, and Workers.
 # =============================================================================
 
 defmodule FlashSales.Application do
   @moduledoc """
-  Módulo de aplicación OTP para Flash Sales.
+  OTP application module for Flash Sales.
 
-  Define el árbol de supervisión que inicia y supervisa todos los procesos
-  necesarios para el funcionamiento del sistema de ventas flash.
+  Defines the supervision tree that starts and supervises all processes
+  required for the flash sales system to function.
 
-  ## Procesos supervisados
+  ## Supervised processes
 
-  1. **FlashSales.Repo** - Pool de conexiones a PostgreSQL
-  2. **Redix** - Conexión a Redis para caché y cola
-  3. **Phoenix.PubSub** - Sistema de pub/sub para comunicación entre procesos
-  4. **FlashSalesWeb.Endpoint** - Servidor HTTP Phoenix
-  5. **FlashSales.Services.OrderWorker** - Workers para procesar órdenes
+  1. **FlashSales.Repo** - PostgreSQL connection pool
+  2. **Redix** - Redis connection for cache and queue
+  3. **Phoenix.PubSub** - Pub/sub system for inter-process communication
+  4. **FlashSalesWeb.Endpoint** - Phoenix HTTP server
+  5. **FlashSales.Services.OrderWorker** - Workers for processing orders
 
-  ## Estrategia de supervisión
+  ## Supervision strategy
 
-  Usa `:one_for_one` - si un proceso hijo falla, solo ese proceso se reinicia.
+  Uses `:one_for_one` - if a child process fails, only that process is restarted.
   """
 
   use Application
@@ -31,70 +31,70 @@ defmodule FlashSales.Application do
 
   @impl true
   def start(_type, _args) do
-    # Cargar .env del directorio padre (compartido con versión Go)
+    # Load .env from parent directory (shared with Go version)
     load_parent_env()
 
-    # Obtener configuración de Redis
+    # Get Redis configuration
     redis_config = Application.get_env(:flash_sales, :redis, [])
 
-    # Para Redis Cloud: usar password y username
+    # For Redis Cloud: use password and username
     redis_host = Keyword.get(redis_config, :host, "localhost")
     redis_port = Keyword.get(redis_config, :port, 6379)
     redis_password = Keyword.get(redis_config, :password)
     redis_username = Keyword.get(redis_config, :username) || "default"
 
-    # Construir URI de Redis con password URL-encoded
+    # Build Redis URI with URL-encoded password
     encoded_password = URI.encode_www_form(redis_password || "")
     redis_uri = "redis://#{redis_username}:#{encoded_password}@#{redis_host}:#{redis_port}/0"
-    
-    Logger.info("Conectando a Redis: #{redis_host}:#{redis_port} (usuario: #{redis_username})")
 
-    # Número de conexiones Redis (una por worker + extras para cache)
+    Logger.info("Connecting to Redis: #{redis_host}:#{redis_port} (user: #{redis_username})")
+
+    # Number of Redis connections (one per worker + extras for cache)
     worker_count = Application.get_env(:flash_sales, :worker_pool, [])
                    |> Keyword.get(:size, 3)
-    
-    # Crear conexiones Redis: una principal para cache y una por cada worker
+
+    # Create Redis connections: one main for cache and one per worker
     redis_children = [
-      # Conexión principal para operaciones de cache
+      # Main connection for cache operations
       Supervisor.child_spec(
         {Redix, {redis_uri, [name: :redix, sync_connect: true]}},
         id: :redix_main
       )
     ] ++ for i <- 1..worker_count do
-      # Conexiones dedicadas para workers (BRPOPLPUSH bloqueante)
+      # Dedicated connections for workers (blocking BRPOPLPUSH)
       Supervisor.child_spec(
         {Redix, {redis_uri, [name: :"redix_worker_#{i}", sync_connect: true]}},
         id: :"redix_worker_#{i}"
       )
     end
 
-    children = 
-      # Repositorio Ecto (PostgreSQL)
+    children =
+      # Ecto repository (PostgreSQL)
       [FlashSales.Repo] ++
-      # Conexiones Redis (principal + una por worker)
+      # Redis connections (main + one per worker)
       redis_children ++
       [
-        # Sistema PubSub
+        # PubSub system
         {Phoenix.PubSub, name: FlashSales.PubSub},
 
-        # Endpoint HTTP
+        # HTTP endpoint
         FlashSalesWeb.Endpoint,
 
-        # Workers para procesar órdenes
+        # Workers for processing orders
         worker_supervisor_spec()
       ]
 
     opts = [strategy: :one_for_one, name: FlashSales.Supervisor]
-    Logger.info("Iniciando aplicación Flash Sales...")
+    Logger.info("Starting Flash Sales application...")
     Supervisor.start_link(children, opts)
   end
 
-  # Carga el .env del directorio padre
+  # Loads .env from parent directory
   defp load_parent_env do
     parent_env = Path.join([File.cwd!(), "..", ".env"])
 
     if File.exists?(parent_env) do
-      Logger.info("Cargando configuración desde #{parent_env}")
+      Logger.info("Loading configuration from #{parent_env}")
 
       parent_env
       |> File.read!()
@@ -111,7 +111,7 @@ defmodule FlashSales.Application do
         end
       end)
 
-      # Aplicar configuración de Redis
+      # Apply Redis configuration
       if redis_address = System.get_env("REDIS_ADDRES") do
         [host, port_str] = String.split(redis_address, ":")
         port = String.to_integer(port_str)
@@ -126,7 +126,7 @@ defmodule FlashSales.Application do
           name: :redix
         )
 
-        Logger.info("Redis configurado: #{host}:#{port}")
+        Logger.info("Redis configured: #{host}:#{port}")
       end
     end
   end
@@ -137,7 +137,7 @@ defmodule FlashSales.Application do
     :ok
   end
 
-  # Especificación del supervisor de workers
+  # Worker supervisor specification
   defp worker_supervisor_spec do
     %{
       id: FlashSales.WorkerSupervisor,
@@ -146,8 +146,8 @@ defmodule FlashSales.Application do
     }
   end
 
-  # Lista de workers a iniciar
-  # Puedes ajustar el número de workers según la carga esperada
+  # List of workers to start
+  # You can adjust the number of workers based on expected load
   defp worker_children do
     worker_count = Application.get_env(:flash_sales, :worker_pool, [])
                    |> Keyword.get(:size, 3)

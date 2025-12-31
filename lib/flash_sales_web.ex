@@ -1,32 +1,32 @@
 # =============================================================================
-# FlashSalesWeb.ex - Módulo principal del contexto web
+# FlashSalesWeb.ex - Main web context module
 # =============================================================================
-# Este módulo define las macros y funciones compartidas para todos los
-# componentes web de la aplicación (controllers, views, router, etc.).
+# This module defines the macros and shared functions for all web components
+# of the application (controllers, views, router, etc.).
 # =============================================================================
 
 defmodule FlashSalesWeb do
   @moduledoc """
-  Módulo principal del contexto web de Flash Sales.
+  Main web context module for Flash Sales.
 
-  Proporciona macros para definir controllers, views y otros componentes web.
-  Cada macro importa las funciones y módulos necesarios para ese tipo de componente.
+  Provides macros for defining controllers, views, and other web components.
+  Each macro imports the necessary functions and modules for that component type.
 
-  ## Uso
+  ## Usage
 
       defmodule FlashSalesWeb.ProductController do
         use FlashSalesWeb, :controller
-        # Ahora tienes acceso a todas las funciones de controller
+        # Now you have access to all controller functions
       end
   """
 
   @doc """
-  Macro para definir un controller.
+  Macro for defining a controller.
 
-  Importa:
-  - `Plug.Conn` para manipulación de conexiones
-  - `Phoenix.Controller` para funciones de controller
-  - Helpers de rutas y verificación de rutas
+  Imports:
+  - `Plug.Conn` for connection manipulation
+  - `Phoenix.Controller` for controller functions
+  - Route helpers and route verification
   """
   def controller do
     quote do
@@ -41,12 +41,12 @@ defmodule FlashSalesWeb do
   end
 
   @doc """
-  Macro para definir el router.
+  Macro for defining the router.
 
-  Importa:
-  - `Phoenix.Router` para definición de rutas
-  - `Plug.Conn` para manipulación de conexiones
-  - Helpers de verificación de rutas
+  Imports:
+  - `Phoenix.Router` for route definition
+  - `Plug.Conn` for connection manipulation
+  - Route verification helpers
   """
   def router do
     quote do
@@ -60,7 +60,7 @@ defmodule FlashSalesWeb do
   end
 
   @doc """
-  Macro para definir un channel (no usado en esta API, pero disponible).
+  Macro for defining a channel (not used in this API, but available).
   """
   def channel do
     quote do
@@ -69,9 +69,9 @@ defmodule FlashSalesWeb do
   end
 
   @doc """
-  Macro para verificación de rutas.
+  Macro for route verification.
 
-  Proporciona el helper `~p` para generar rutas verificadas en tiempo de compilación.
+  Provides the `~p` helper for generating compile-time verified routes.
   """
   def verified_routes do
     quote do
@@ -83,9 +83,9 @@ defmodule FlashSalesWeb do
   end
 
   @doc """
-  Macro principal para usar los diferentes tipos de componentes.
+  Main macro for using different component types.
 
-  ## Ejemplo
+  ## Example
 
       use FlashSalesWeb, :controller
       use FlashSalesWeb, :router

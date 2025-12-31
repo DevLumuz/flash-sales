@@ -1,44 +1,44 @@
 defmodule FlashSales.Adapters.Postgres.OrderRepository do
   @moduledoc """
-  Implementación PostgreSQL del repositorio de órdenes.
+  PostgreSQL implementation of the order repository.
 
-  Este módulo implementa el behaviour `FlashSales.Ports.OrderRepository`
-  utilizando Ecto para interactuar con la base de datos PostgreSQL.
+  This module implements the `FlashSales.Ports.OrderRepository` behaviour
+  using Ecto to interact with the PostgreSQL database.
 
-  ## Características
+  ## Features
 
-  - Operaciones CRUD completas para órdenes
-  - Gestión del ciclo de vida de estados (PENDING → CONFIRMED | FAILED)
-  - Conversión automática entre entidades de dominio y registros de BD
+  - Complete CRUD operations for orders
+  - Lifecycle state management (PENDING → CONFIRMED | FAILED)
+  - Automatic conversion between domain entities and DB records
 
-  ## Ciclo de vida de una orden
+  ## Order lifecycle
 
-  1. `create/1` - Crea la orden con estado PENDING
-  2. Worker procesa la orden de forma asíncrona
-  3. `set_status/2` - Actualiza a CONFIRMED o FAILED según resultado
+  1. `create/1` - Creates the order with PENDING status
+  2. Worker processes the order asynchronously
+  3. `set_status/2` - Updates to CONFIRMED or FAILED based on result
 
-  ## Uso
+  ## Usage
 
       alias FlashSales.Adapters.Postgres.OrderRepository
 
-      # Crear una orden
+      # Create an order
       order = %Order{
         id: UUID.uuid4(),
-        product_id: "uuid-producto",
-        user_id: "uuid-usuario",
+        product_id: "product-uuid",
+        user_id: "user-uuid",
         quantity: 2,
         status: :pending
       }
       :ok = OrderRepository.create(order)
 
-      # Confirmar la orden
+      # Confirm the order
       :ok = OrderRepository.set_status(order.id, "CONFIRMED")
 
-  ## Notas de implementación
+  ## Implementation notes
 
-  - Los status se almacenan como strings en la BD ('PENDING', 'CONFIRMED', 'FAILED')
-  - Las fechas se manejan con DateTime en UTC
-  - Las operaciones son idempotentes cuando es posible
+  - Statuses are stored as strings in the DB ('PENDING', 'CONFIRMED', 'FAILED')
+  - Dates are handled with DateTime in UTC
+  - Operations are idempotent when possible
   """
 
   @behaviour FlashSales.Ports.OrderRepository
@@ -48,37 +48,37 @@ defmodule FlashSales.Adapters.Postgres.OrderRepository do
   alias FlashSales.Domain.Order
   alias FlashSales.Repo
 
-  # Estados válidos para una orden
+  # Valid statuses for an order
   @valid_statuses ["PENDING", "CONFIRMED", "FAILED"]
 
-  # Helper para convertir UUID string a binario para queries
+  # Helper to convert UUID string to binary for queries
   defp uuid_to_binary(uuid_string) when is_binary(uuid_string) do
     {:ok, binary} = Ecto.UUID.dump(uuid_string)
     binary
   end
 
   @doc """
-  Crea una nueva orden en la base de datos.
+  Creates a new order in the database.
 
-  Inserta un registro en la tabla `orders` con los datos de la orden.
-  La orden se crea típicamente con estado PENDING para ser procesada
-  de forma asíncrona por los workers.
+  Inserts a record in the `orders` table with the order data.
+  The order is typically created with PENDING status to be processed
+  asynchronously by workers.
 
-  ## Parámetros
+  ## Parameters
 
-  - `order` - Estructura `%Order{}` con los datos de la orden
+  - `order` - `%Order{}` struct with the order data
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - Orden creada exitosamente
-  - `{:error, reason}` - Error al crear la orden
+  - `:ok` - Order created successfully
+  - `{:error, reason}` - Error creating the order
 
-  ## Ejemplo
+  ## Example
 
       iex> order = %Order{
       ...>   id: UUID.uuid4(),
-      ...>   product_id: "uuid-producto",
-      ...>   user_id: "uuid-usuario",
+      ...>   product_id: "product-uuid",
+      ...>   user_id: "user-uuid",
       ...>   quantity: 2,
       ...>   status: :pending
       ...> }
@@ -109,21 +109,21 @@ defmodule FlashSales.Adapters.Postgres.OrderRepository do
   end
 
   @doc """
-  Obtiene una orden por su ID.
+  Gets an order by its ID.
 
-  Busca la orden en la base de datos y la convierte a la estructura
-  de dominio correspondiente.
+  Searches for the order in the database and converts it to the
+  corresponding domain struct.
 
-  ## Parámetros
+  ## Parameters
 
-  - `order_id` - UUID de la orden a buscar
+  - `order_id` - UUID of the order to find
 
-  ## Retorno
+  ## Return
 
-  - `{:ok, order}` - Orden encontrada
-  - `{:error, :not_found}` - La orden no existe
+  - `{:ok, order}` - Order found
+  - `{:error, :not_found}` - The order does not exist
 
-  ## Ejemplo
+  ## Example
 
       iex> OrderRepository.get_by_id("550e8400-e29b-41d4-a716-446655440000")
       {:ok, %Order{id: "550e8400-...", status: :pending, quantity: 2}}
@@ -132,7 +132,7 @@ defmodule FlashSales.Adapters.Postgres.OrderRepository do
   @spec get_by_id(String.t()) :: {:ok, Order.t()} | {:error, term()}
   def get_by_id(order_id) do
     uuid_binary = uuid_to_binary(order_id)
-    
+
     query =
       from o in "orders",
         where: o.id == ^uuid_binary,
@@ -155,21 +155,21 @@ defmodule FlashSales.Adapters.Postgres.OrderRepository do
   end
 
   @doc """
-  Actualiza una orden existente en la base de datos.
+  Updates an existing order in the database.
 
-  Actualiza todos los campos de la orden excepto `id` y `created_at`.
-  El campo `updated_at` se actualiza automáticamente al momento actual.
+  Updates all order fields except `id` and `created_at`.
+  The `updated_at` field is automatically updated to the current time.
 
-  ## Parámetros
+  ## Parameters
 
-  - `order` - Estructura `%Order{}` con los datos actualizados
+  - `order` - `%Order{}` struct with the updated data
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - Orden actualizada exitosamente
-  - `{:error, :not_found}` - La orden no existe
+  - `:ok` - Order updated successfully
+  - `{:error, :not_found}` - The order does not exist
 
-  ## Ejemplo
+  ## Example
 
       iex> order = %Order{id: "uuid", status: :confirmed, quantity: 2}
       iex> OrderRepository.update(order)
@@ -204,29 +204,29 @@ defmodule FlashSales.Adapters.Postgres.OrderRepository do
   end
 
   @doc """
-  Cambia el estado de una orden.
+  Changes the status of an order.
 
-  Operación optimizada para actualizar únicamente el campo `status`
-  de una orden sin necesidad de cargar toda la estructura.
+  Optimized operation to update only the `status` field
+  of an order without needing to load the entire struct.
 
-  ## Parámetros
+  ## Parameters
 
-  - `order_id` - UUID de la orden
-  - `status` - Nuevo estado ("PENDING", "CONFIRMED", "FAILED")
+  - `order_id` - UUID of the order
+  - `status` - New status ("PENDING", "CONFIRMED", "FAILED")
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - Estado actualizado exitosamente
-  - `{:error, :not_found}` - La orden no existe
-  - `{:error, :invalid_status}` - El estado proporcionado no es válido
+  - `:ok` - Status updated successfully
+  - `{:error, :not_found}` - The order does not exist
+  - `{:error, :invalid_status}` - The provided status is not valid
 
-  ## Estados válidos
+  ## Valid statuses
 
-  - `"PENDING"` - Orden pendiente de procesamiento
-  - `"CONFIRMED"` - Orden confirmada exitosamente
-  - `"FAILED"` - Orden fallida
+  - `"PENDING"` - Order pending processing
+  - `"CONFIRMED"` - Order confirmed successfully
+  - `"FAILED"` - Order failed
 
-  ## Ejemplo
+  ## Example
 
       iex> OrderRepository.set_status("550e8400-e29b-41d4-a716-446655440000", "CONFIRMED")
       :ok
@@ -264,28 +264,28 @@ defmodule FlashSales.Adapters.Postgres.OrderRepository do
   end
 
   # ============================================================================
-  # Funciones privadas de conversión
+  # Private conversion functions
   # ============================================================================
 
   @doc false
   @spec to_domain(map()) :: Order.t()
   defp to_domain(row) do
-    # Convertir UUIDs binarios a strings
+    # Convert binary UUIDs to strings
     id = case row.id do
       <<_::binary-size(16)>> = binary -> Ecto.UUID.load!(binary)
       string when is_binary(string) -> string
     end
-    
+
     product_id = case row.product_id do
       <<_::binary-size(16)>> = binary -> Ecto.UUID.load!(binary)
       string when is_binary(string) -> string
     end
-    
+
     user_id = case row.user_id do
       <<_::binary-size(16)>> = binary -> Ecto.UUID.load!(binary)
       string when is_binary(string) -> string
     end
-    
+
     %Order{
       id: id,
       product_id: product_id,

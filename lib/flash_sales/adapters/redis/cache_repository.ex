@@ -1,14 +1,14 @@
 defmodule FlashSales.Adapters.Redis.CacheRepository do
   @moduledoc """
-  Implementación del repositorio de caché usando Redis.
+  Cache repository implementation using Redis.
 
-  Este módulo implementa el behaviour `FlashSales.Ports.CacheRepository`
-  utilizando Redix como cliente de Redis. Proporciona operaciones atómicas
-  para gestionar el stock de productos durante las ventas flash.
+  This module implements the `FlashSales.Ports.CacheRepository` behaviour
+  using Redix as the Redis client. It provides atomic operations
+  for managing product stock during flash sales.
 
-  ## Estructura de datos en Redis
+  ## Data structure in Redis
 
-  Los productos se almacenan como hashes con la clave `product:{id}`:
+  Products are stored as hashes with the key `product:{id}`:
 
       HSET product:550e8400-e29b-41d4-a716-446655440000
            name "iPhone 15"
@@ -16,21 +16,21 @@ defmodule FlashSales.Adapters.Redis.CacheRepository do
            price "999.99"
            status "available"
 
-  ## Operaciones atómicas
+  ## Atomic operations
 
-  Las operaciones de stock utilizan Lua scripts para garantizar
-  atomicidad y evitar condiciones de carrera durante picos de tráfico.
+  Stock operations use Lua scripts to guarantee
+  atomicity and avoid race conditions during traffic spikes.
 
-  ## Configuración
+  ## Configuration
 
-  El proceso Redix debe estar registrado con el nombre `:redix`.
-  Esto se configura típicamente en el supervisor de la aplicación:
+  The Redix process must be registered with the name `:redix`.
+  This is typically configured in the application supervisor:
 
       children = [
         {Redix, name: :redix, host: "localhost", port: 6379}
       ]
 
-  ## Ejemplo de uso
+  ## Usage example
 
       iex> product = %Product{id: "uuid", name: "iPhone", stock: 100, price: 999.99, status: :available}
       iex> CacheRepository.set_product(product)
@@ -47,11 +47,11 @@ defmodule FlashSales.Adapters.Redis.CacheRepository do
 
   alias FlashSales.Domain.Product
 
-  # Prefijo para las claves de productos en Redis
+  # Prefix for product keys in Redis
   @product_prefix "product:"
 
-  # Lua script para establecer un producto solo si no existe (SetNX)
-  # Retorna 1 si se creó, 0 si ya existía
+  # Lua script to set a product only if it doesn't exist (SetNX)
+  # Returns 1 if created, 0 if already existed
   @set_product_script """
   local exists = redis.call('EXISTS', KEYS[1])
   if exists == 0 then
@@ -63,12 +63,12 @@ defmodule FlashSales.Adapters.Redis.CacheRepository do
   end
   """
 
-  # Lua script para decrementar stock de forma atómica
-  # Retorna:
-  #   >= 0: nuevo stock después del decremento
-  #   -1: stock insuficiente
-  #   -2: producto no existe
-  #   -3: campo stock no encontrado
+  # Lua script to decrement stock atomically
+  # Returns:
+  #   >= 0: new stock after decrement
+  #   -1: insufficient stock
+  #   -2: product does not exist
+  #   -3: stock field not found
   @rest_stock_script """
   local exists = redis.call('EXISTS', KEYS[1])
   if exists == 0 then return -2 end
@@ -83,21 +83,21 @@ defmodule FlashSales.Adapters.Redis.CacheRepository do
   """
 
   @doc """
-  Establece un producto en el caché de Redis.
+  Sets a product in the Redis cache.
 
-  Almacena el producto como un hash en Redis con la clave `product:{id}`.
-  Si el producto ya existe, actualiza sus valores.
+  Stores the product as a hash in Redis with the key `product:{id}`.
+  If the product already exists, its values are updated.
 
-  ## Parámetros
+  ## Parameters
 
-  - `product` - Estructura `%Product{}` a almacenar
+  - `product` - `%Product{}` struct to store
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - El producto fue almacenado exitosamente
-  - `{:error, reason}` - Error al almacenar el producto
+  - `:ok` - The product was stored successfully
+  - `{:error, reason}` - Error storing the product
 
-  ## Ejemplo
+  ## Example
 
       iex> product = %Product{id: "uuid", name: "iPhone", stock: 100, price: 999.99, status: :available}
       iex> CacheRepository.set_product(product)
@@ -108,15 +108,15 @@ defmodule FlashSales.Adapters.Redis.CacheRepository do
   def set_product(%Product{} = product) do
     key = product_key(product.id)
     status_string = Atom.to_string(product.status)
-    
-    # Convertir precio a string (manejar enteros, floats y Decimals)
+
+    # Convert price to string (handle integers, floats and Decimals)
     price_string = case product.price do
       p when is_integer(p) -> Integer.to_string(p)
       p when is_float(p) -> Float.to_string(p)
       %Decimal{} = d -> Decimal.to_string(d)
       nil -> "0"
     end
-    
+
     stock_string = Integer.to_string(product.stock || 0)
 
     case Redix.command(:redix, [
@@ -138,22 +138,22 @@ defmodule FlashSales.Adapters.Redis.CacheRepository do
   end
 
   @doc """
-  Obtiene un producto completo desde el caché de Redis.
+  Gets a complete product from the Redis cache.
 
-  Recupera todos los campos del hash del producto y los convierte
-  a una estructura `%Product{}`.
+  Retrieves all fields from the product hash and converts them
+  to a `%Product{}` struct.
 
-  ## Parámetros
+  ## Parameters
 
-  - `product_id` - UUID del producto
+  - `product_id` - UUID of the product
 
-  ## Retorno
+  ## Return
 
-  - `{:ok, product}` - Producto encontrado
-  - `{:error, :not_found}` - El producto no existe en caché
-  - `{:error, reason}` - Error al obtener el producto
+  - `{:ok, product}` - Product found
+  - `{:error, :not_found}` - The product does not exist in cache
+  - `{:error, reason}` - Error getting the product
 
-  ## Ejemplo
+  ## Example
 
       iex> CacheRepository.get_product_by_id("550e8400-e29b-41d4-a716-446655440000")
       {:ok, %Product{id: "550e8400-...", name: "iPhone", stock: 95, ...}}
@@ -177,22 +177,22 @@ defmodule FlashSales.Adapters.Redis.CacheRepository do
   end
 
   @doc """
-  Obtiene el stock actual de un producto desde el caché.
+  Gets the current stock of a product from the cache.
 
-  Operación de solo lectura que obtiene únicamente el campo `stock`
-  del hash del producto.
+  Read-only operation that gets only the `stock` field
+  from the product hash.
 
-  ## Parámetros
+  ## Parameters
 
-  - `product_id` - UUID del producto
+  - `product_id` - UUID of the product
 
-  ## Retorno
+  ## Return
 
-  - `{:ok, stock}` - Stock actual del producto (entero >= 0)
-  - `{:error, :not_found}` - El producto no existe en caché
-  - `{:error, reason}` - Error al obtener el stock
+  - `{:ok, stock}` - Current product stock (integer >= 0)
+  - `{:error, :not_found}` - The product does not exist in cache
+  - `{:error, reason}` - Error getting the stock
 
-  ## Ejemplo
+  ## Example
 
       iex> CacheRepository.get_stock_by_id("550e8400-e29b-41d4-a716-446655440000")
       {:ok, 95}
@@ -215,37 +215,37 @@ defmodule FlashSales.Adapters.Redis.CacheRepository do
   end
 
   @doc """
-  Reduce el stock de un producto de forma atómica.
+  Reduces the stock of a product atomically.
 
-  Utiliza un Lua script para garantizar que la verificación y
-  el decremento del stock sean atómicos, evitando condiciones
-  de carrera durante ventas flash de alto tráfico.
+  Uses a Lua script to guarantee that the verification and
+  stock decrement are atomic, avoiding race conditions
+  during high-traffic flash sales.
 
-  ## Parámetros
+  ## Parameters
 
-  - `product_id` - UUID del producto
-  - `quantity` - Cantidad a restar del stock (debe ser positivo)
+  - `product_id` - UUID of the product
+  - `quantity` - Amount to subtract from stock (must be positive)
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - El stock fue reducido exitosamente
-  - `{:error, :not_found}` - El producto no existe en caché
-  - `{:error, :insufficient_stock}` - Stock insuficiente para la cantidad solicitada
-  - `{:error, :stock_field_not_found}` - El campo stock no existe en el hash
-  - `{:error, reason}` - Error al reducir el stock
+  - `:ok` - The stock was reduced successfully
+  - `{:error, :not_found}` - The product does not exist in cache
+  - `{:error, :insufficient_stock}` - Insufficient stock for the requested quantity
+  - `{:error, :stock_field_not_found}` - The stock field does not exist in the hash
+  - `{:error, reason}` - Error reducing the stock
 
-  ## Ejemplo
+  ## Example
 
       iex> CacheRepository.rest_stock_product("550e8400-e29b-41d4-a716-446655440000", 5)
       :ok
 
-  ## Comportamiento del Lua script
+  ## Lua script behavior
 
-  El script verifica:
-  1. Que el producto exista (EXISTS)
-  2. Que el campo stock exista (HGET)
-  3. Que el stock actual sea >= cantidad solicitada
-  4. Si todo es válido, decrementa atómicamente con HINCRBY
+  The script verifies:
+  1. That the product exists (EXISTS)
+  2. That the stock field exists (HGET)
+  3. That the current stock is >= requested quantity
+  4. If all is valid, decrements atomically with HINCRBY
   """
   @impl true
   @spec rest_stock_product(String.t(), pos_integer()) :: :ok | {:error, term()}
@@ -272,26 +272,26 @@ defmodule FlashSales.Adapters.Redis.CacheRepository do
   end
 
   @doc """
-  Incrementa el stock de un producto de forma atómica.
+  Increments the stock of a product atomically.
 
-  Se utiliza principalmente para operaciones de rollback cuando
-  una orden falla después de haber decrementado el stock en caché.
-  Usa HINCRBY para incrementar atómicamente.
+  Primarily used for rollback operations when
+  an order fails after having decremented the stock in cache.
+  Uses HINCRBY to increment atomically.
 
-  ## Parámetros
+  ## Parameters
 
-  - `product_id` - UUID del producto
-  - `quantity` - Cantidad a sumar al stock (debe ser positivo)
+  - `product_id` - UUID of the product
+  - `quantity` - Amount to add to stock (must be positive)
 
-  ## Retorno
+  ## Return
 
-  - `:ok` - El stock fue incrementado exitosamente
-  - `{:error, :not_found}` - El producto no existe en caché
-  - `{:error, reason}` - Error al incrementar el stock
+  - `:ok` - The stock was incremented successfully
+  - `{:error, :not_found}` - The product does not exist in cache
+  - `{:error, reason}` - Error incrementing the stock
 
-  ## Ejemplo
+  ## Example
 
-      iex> # Rollback después de una orden fallida
+      iex> # Rollback after a failed order
       iex> CacheRepository.sum_stock_product("550e8400-e29b-41d4-a716-446655440000", 5)
       :ok
   """
@@ -301,7 +301,7 @@ defmodule FlashSales.Adapters.Redis.CacheRepository do
       when is_binary(product_id) and is_integer(quantity) and quantity > 0 do
     key = product_key(product_id)
 
-    # Primero verificamos que el producto exista
+    # First verify that the product exists
     case Redix.command(:redix, ["EXISTS", key]) do
       {:ok, 0} ->
         {:error, :not_found}
@@ -321,17 +321,17 @@ defmodule FlashSales.Adapters.Redis.CacheRepository do
   end
 
   # ============================================================================
-  # Funciones privadas auxiliares
+  # Private helper functions
   # ============================================================================
 
-  # Genera la clave de Redis para un producto
+  # Generates the Redis key for a product
   @spec product_key(String.t()) :: String.t()
   defp product_key(product_id), do: @product_prefix <> product_id
 
-  # Parsea los campos del hash de Redis a una estructura Product
+  # Parses the Redis hash fields to a Product struct
   @spec parse_product_fields(String.t(), list()) :: Product.t()
   defp parse_product_fields(product_id, fields) do
-    # HGETALL retorna una lista plana: ["field1", "value1", "field2", "value2", ...]
+    # HGETALL returns a flat list: ["field1", "value1", "field2", "value2", ...]
     fields_map =
       fields
       |> Enum.chunk_every(2)
@@ -347,7 +347,7 @@ defmodule FlashSales.Adapters.Redis.CacheRepository do
     }
   end
 
-  # Parsea un string a entero con valor por defecto
+  # Parses a string to integer with default value
   @spec parse_integer(String.t() | nil, integer()) :: integer()
   defp parse_integer(nil, default), do: default
 
@@ -358,7 +358,7 @@ defmodule FlashSales.Adapters.Redis.CacheRepository do
     end
   end
 
-  # Parsea un string a float con valor por defecto
+  # Parses a string to float with default value
   @spec parse_float(String.t() | nil, float()) :: float()
   defp parse_float(nil, default), do: default
 
@@ -369,7 +369,7 @@ defmodule FlashSales.Adapters.Redis.CacheRepository do
     end
   end
 
-  # Parsea el status de string a atom
+  # Parses the status from string to atom
   @spec parse_status(String.t() | nil) :: Product.status()
   defp parse_status("available"), do: :available
   defp parse_status("sold_out"), do: :sold_out

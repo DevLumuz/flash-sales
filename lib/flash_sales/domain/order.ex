@@ -1,19 +1,19 @@
 defmodule FlashSales.Domain.Order do
   @moduledoc """
-  Entidad de dominio que representa una orden de compra en el sistema de ventas flash.
+  Domain entity representing a purchase order in the flash sales system.
 
-  Una orden pasa por diferentes estados durante su ciclo de vida:
-  - `:pending` - Orden creada, esperando procesamiento
-  - `:confirmed` - Orden confirmada exitosamente
-  - `:failed` - Orden fallida (stock insuficiente, error de procesamiento, etc.)
+  An order goes through different states during its lifecycle:
+  - `:pending` - Order created, awaiting processing
+  - `:confirmed` - Order successfully confirmed
+  - `:failed` - Order failed (insufficient stock, processing error, etc.)
 
-  ## Flujo de una orden
+  ## Order Flow
 
-  1. Se crea con estado `:pending` cuando el usuario solicita la compra
-  2. Se encola para procesamiento asíncrono
-  3. El worker procesa la orden y la marca como `:confirmed` o `:failed`
+  1. Created with `:pending` status when the user requests a purchase
+  2. Queued for asynchronous processing
+  3. Worker processes the order and marks it as `:confirmed` or `:failed`
 
-  ## Ejemplo
+  ## Example
 
       iex> order = %FlashSales.Domain.Order{
       ...>   id: "550e8400-e29b-41d4-a716-446655440000",
@@ -25,22 +25,22 @@ defmodule FlashSales.Domain.Order do
   """
 
   @typedoc """
-  Estados posibles de una orden.
+  Possible order statuses.
   """
   @type status :: :pending | :confirmed | :failed
 
   @typedoc """
-  Estructura que representa una orden de compra.
+  Structure representing a purchase order.
 
-  ## Campos
+  ## Fields
 
-  - `id` - Identificador único UUID de la orden
-  - `product_id` - UUID del producto asociado
-  - `user_id` - UUID del usuario que realizó la orden
-  - `quantity` - Cantidad de productos solicitados
-  - `status` - Estado actual de la orden
-  - `created_at` - Fecha y hora de creación
-  - `updated_at` - Fecha y hora de última actualización
+  - `id` - Unique UUID identifier of the order
+  - `product_id` - UUID of the associated product
+  - `user_id` - UUID of the user who placed the order
+  - `quantity` - Quantity of products requested
+  - `status` - Current order status
+  - `created_at` - Creation date and time
+  - `updated_at` - Last update date and time
   """
   @type t :: %__MODULE__{
           id: String.t() | nil,
@@ -64,15 +64,15 @@ defmodule FlashSales.Domain.Order do
   ]
 
   @doc """
-  Crea una nueva orden con los valores proporcionados.
+  Creates a new order with the provided values.
 
-  Por defecto, la orden se crea con estado `:pending`.
+  By default, the order is created with `:pending` status.
 
-  ## Parámetros
+  ## Parameters
 
-  - `attrs` - Mapa con los atributos de la orden
+  - `attrs` - Map with the order attributes
 
-  ## Ejemplo
+  ## Example
 
       iex> FlashSales.Domain.Order.new(%{
       ...>   product_id: "660e8400-e29b-41d4-a716-446655440001",
@@ -103,9 +103,9 @@ defmodule FlashSales.Domain.Order do
   end
 
   @doc """
-  Verifica si la orden está pendiente de procesamiento.
+  Checks if the order is pending processing.
 
-  ## Ejemplo
+  ## Example
 
       iex> order = %FlashSales.Domain.Order{status: :pending}
       iex> FlashSales.Domain.Order.pending?(order)
@@ -116,9 +116,9 @@ defmodule FlashSales.Domain.Order do
   def pending?(_order), do: false
 
   @doc """
-  Verifica si la orden fue confirmada exitosamente.
+  Checks if the order was successfully confirmed.
 
-  ## Ejemplo
+  ## Example
 
       iex> order = %FlashSales.Domain.Order{status: :confirmed}
       iex> FlashSales.Domain.Order.confirmed?(order)
@@ -129,9 +129,9 @@ defmodule FlashSales.Domain.Order do
   def confirmed?(_order), do: false
 
   @doc """
-  Verifica si la orden falló.
+  Checks if the order failed.
 
-  ## Ejemplo
+  ## Example
 
       iex> order = %FlashSales.Domain.Order{status: :failed}
       iex> FlashSales.Domain.Order.failed?(order)

@@ -1,29 +1,29 @@
 # =============================================================================
-# HealthController.ex - Controller para health checks
+# HealthController.ex - Controller for health checks
 # =============================================================================
-# Endpoint simple para verificar que la aplicación está funcionando.
-# Útil para load balancers, Kubernetes y monitoreo.
+# Simple endpoint to verify that the application is running.
+# Useful for load balancers, Kubernetes, and monitoring.
 # =============================================================================
 
 defmodule FlashSalesWeb.HealthController do
   @moduledoc """
-  Controller para health checks.
+  Controller for health checks.
 
-  Proporciona un endpoint simple para verificar el estado de la aplicación.
-  Útil para:
+  Provides a simple endpoint to verify the application status.
+  Useful for:
   - Load balancers (AWS ALB, nginx, etc.)
   - Kubernetes liveness/readiness probes
-  - Sistemas de monitoreo
+  - Monitoring systems
 
   ## Endpoint
 
-  - `GET /health` - Verificar estado de la aplicación
+  - `GET /health` - Check application status
   """
 
   use FlashSalesWeb, :controller
 
   @doc """
-  Verifica el estado de la aplicación.
+  Checks the application status.
 
   ## Request
 

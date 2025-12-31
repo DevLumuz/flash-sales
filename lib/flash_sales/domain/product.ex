@@ -1,13 +1,13 @@
 defmodule FlashSales.Domain.Product do
   @moduledoc """
-  Entidad de dominio que representa un producto en el sistema de ventas flash.
+  Domain entity representing a product in the flash sales system.
 
-  Un producto tiene stock limitado y puede estar en diferentes estados:
-  - `:available` - Disponible para compra
-  - `:sold_out` - Agotado (stock = 0)
-  - `:deleted` - Eliminado del sistema
+  A product has limited stock and can be in different states:
+  - `:available` - Available for purchase
+  - `:sold_out` - Sold out (stock = 0)
+  - `:deleted` - Deleted from the system
 
-  ## Ejemplo
+  ## Example
 
       iex> product = %FlashSales.Domain.Product{
       ...>   id: "550e8400-e29b-41d4-a716-446655440000",
@@ -19,22 +19,22 @@ defmodule FlashSales.Domain.Product do
   """
 
   @typedoc """
-  Estados posibles de un producto.
+  Possible product statuses.
   """
   @type status :: :available | :sold_out | :deleted
 
   @typedoc """
-  Estructura que representa un producto.
+  Structure representing a product.
 
-  ## Campos
+  ## Fields
 
-  - `id` - Identificador único UUID del producto
-  - `name` - Nombre del producto
-  - `stock` - Cantidad disponible en inventario
-  - `price` - Precio del producto
-  - `status` - Estado actual del producto
-  - `created_at` - Fecha y hora de creación
-  - `updated_at` - Fecha y hora de última actualización
+  - `id` - Unique UUID identifier of the product
+  - `name` - Product name
+  - `stock` - Available quantity in inventory
+  - `price` - Product price
+  - `status` - Current product status
+  - `created_at` - Creation date and time
+  - `updated_at` - Last update date and time
   """
   @type t :: %__MODULE__{
           id: String.t() | nil,
@@ -58,13 +58,13 @@ defmodule FlashSales.Domain.Product do
   ]
 
   @doc """
-  Crea un nuevo producto con los valores proporcionados.
+  Creates a new product with the provided values.
 
-  ## Parámetros
+  ## Parameters
 
-  - `attrs` - Mapa con los atributos del producto
+  - `attrs` - Map with the product attributes
 
-  ## Ejemplo
+  ## Example
 
       iex> FlashSales.Domain.Product.new(%{name: "Laptop", stock: 50, price: 1299.99})
       %FlashSales.Domain.Product{
@@ -91,9 +91,9 @@ defmodule FlashSales.Domain.Product do
   end
 
   @doc """
-  Verifica si el producto está disponible para compra.
+  Checks if the product is available for purchase.
 
-  ## Ejemplo
+  ## Example
 
       iex> product = %FlashSales.Domain.Product{status: :available, stock: 10}
       iex> FlashSales.Domain.Product.available?(product)
@@ -104,14 +104,14 @@ defmodule FlashSales.Domain.Product do
   def available?(_product), do: false
 
   @doc """
-  Verifica si hay suficiente stock para la cantidad solicitada.
+  Checks if there is enough stock for the requested quantity.
 
-  ## Parámetros
+  ## Parameters
 
-  - `product` - El producto a verificar
-  - `quantity` - Cantidad solicitada
+  - `product` - The product to check
+  - `quantity` - Requested quantity
 
-  ## Ejemplo
+  ## Example
 
       iex> product = %FlashSales.Domain.Product{stock: 10}
       iex> FlashSales.Domain.Product.has_stock?(product, 5)

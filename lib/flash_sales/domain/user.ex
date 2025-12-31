@@ -1,21 +1,21 @@
 defmodule FlashSales.Domain.User do
   @moduledoc """
-  Entidad de dominio que representa un usuario en el sistema de ventas flash.
+  Domain entity representing a user in the flash sales system.
 
-  Los usuarios pueden tener diferentes roles y estados en el sistema.
+  Users can have different roles and statuses in the system.
 
-  ## Roles disponibles
+  ## Available Roles
 
-  - `:admin` - Administrador con acceso completo
-  - `:customer` - Cliente regular que puede realizar compras
+  - `:admin` - Administrator with full access
+  - `:customer` - Regular customer who can make purchases
 
-  ## Estados del usuario
+  ## User Statuses
 
-  - `:active` - Usuario activo que puede operar en el sistema
-  - `:inactive` - Usuario desactivado
-  - `:banned` - Usuario bloqueado
+  - `:active` - Active user who can operate in the system
+  - `:inactive` - Deactivated user
+  - `:banned` - Blocked user
 
-  ## Ejemplo
+  ## Example
 
       iex> user = %FlashSales.Domain.User{
       ...>   id: 1,
@@ -27,28 +27,28 @@ defmodule FlashSales.Domain.User do
   """
 
   @typedoc """
-  Roles posibles de un usuario.
+  Possible user roles.
   """
   @type rol :: :admin | :customer
 
   @typedoc """
-  Estados posibles de un usuario.
+  Possible user statuses.
   """
   @type status :: :active | :inactive | :banned
 
   @typedoc """
-  Estructura que representa un usuario.
+  Structure representing a user.
 
-  ## Campos
+  ## Fields
 
-  - `id` - Identificador único numérico del usuario
-  - `name` - Nombre completo del usuario
-  - `email` - Correo electrónico (único en el sistema)
-  - `password` - Contraseña hasheada del usuario
-  - `rol` - Rol del usuario en el sistema
-  - `status` - Estado actual del usuario
-  - `created_at` - Fecha y hora de creación
-  - `updated_at` - Fecha y hora de última actualización
+  - `id` - Unique numeric identifier of the user
+  - `name` - Full name of the user
+  - `email` - Email address (unique in the system)
+  - `password` - Hashed user password
+  - `rol` - User role in the system
+  - `status` - Current user status
+  - `created_at` - Creation date and time
+  - `updated_at` - Last update date and time
   """
   @type t :: %__MODULE__{
           id: integer() | nil,
@@ -74,15 +74,15 @@ defmodule FlashSales.Domain.User do
   ]
 
   @doc """
-  Crea un nuevo usuario con los valores proporcionados.
+  Creates a new user with the provided values.
 
-  Por defecto, el usuario se crea con rol `:customer` y estado `:active`.
+  By default, the user is created with `:customer` role and `:active` status.
 
-  ## Parámetros
+  ## Parameters
 
-  - `attrs` - Mapa con los atributos del usuario
+  - `attrs` - Map with the user attributes
 
-  ## Ejemplo
+  ## Example
 
       iex> FlashSales.Domain.User.new(%{
       ...>   name: "María García",
@@ -115,9 +115,9 @@ defmodule FlashSales.Domain.User do
   end
 
   @doc """
-  Verifica si el usuario está activo.
+  Checks if the user is active.
 
-  ## Ejemplo
+  ## Example
 
       iex> user = %FlashSales.Domain.User{status: :active}
       iex> FlashSales.Domain.User.active?(user)
@@ -128,9 +128,9 @@ defmodule FlashSales.Domain.User do
   def active?(_user), do: false
 
   @doc """
-  Verifica si el usuario es administrador.
+  Checks if the user is an administrator.
 
-  ## Ejemplo
+  ## Example
 
       iex> user = %FlashSales.Domain.User{rol: :admin}
       iex> FlashSales.Domain.User.admin?(user)
@@ -141,11 +141,11 @@ defmodule FlashSales.Domain.User do
   def admin?(_user), do: false
 
   @doc """
-  Verifica si el usuario puede realizar compras.
+  Checks if the user can make purchases.
 
-  Un usuario puede comprar si está activo y no está baneado.
+  A user can purchase if they are active and not banned.
 
-  ## Ejemplo
+  ## Example
 
       iex> user = %FlashSales.Domain.User{status: :active, rol: :customer}
       iex> FlashSales.Domain.User.can_purchase?(user)

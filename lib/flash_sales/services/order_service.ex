@@ -1,28 +1,28 @@
 defmodule FlashSales.Services.OrderService do
   @moduledoc """
-  Servicio de negocio para la gestión de órdenes de compra.
+  Business service for purchase order management.
 
-  Este módulo implementa el flujo crítico de creación de órdenes en un sistema
-  de ventas flash con alta concurrencia. Utiliza Redis para operaciones atómicas
-  de stock y una cola de mensajes para procesamiento asíncrono.
+  This module implements the critical order creation flow in a flash sales
+  system with high concurrency. It uses Redis for atomic stock operations
+  and a message queue for asynchronous processing.
 
-  ## Flujo de creación de orden
+  ## Order creation flow
 
-  1. Valida que la cantidad sea mayor a 0
-  2. Decrementa stock atómicamente en Redis (previene overselling)
-  3. Si hay cache miss, carga producto desde DB y actualiza caché
-  4. Crea la orden en PostgreSQL con estado PENDING
-  5. Encola el job en Redis para procesamiento asíncrono
-  6. Si cualquier paso falla después del decremento, hace rollback del stock
+  1. Validates that the quantity is greater than 0
+  2. Atomically decrements stock in Redis (prevents overselling)
+  3. If there's a cache miss, loads product from DB and updates cache
+  4. Creates the order in PostgreSQL with PENDING status
+  5. Enqueues the job in Redis for asynchronous processing
+  6. If any step fails after the decrement, rolls back the stock
 
-  ## Garantías de consistencia
+  ## Consistency guarantees
 
-  - **Atomicidad en Redis**: El decremento de stock usa Lua scripts
-  - **Rollback automático**: Si falla la creación de orden o encolado,
-    se restaura el stock en caché
-  - **Procesamiento eventual**: Los workers confirman la orden en DB
+  - **Atomicity in Redis**: Stock decrement uses Lua scripts
+  - **Automatic rollback**: If order creation or enqueuing fails,
+    the stock is restored in cache
+  - **Eventual processing**: Workers confirm the order in DB
 
-  ## Ejemplo de uso
+  ## Usage example
 
       attrs = %{
         product_id: "550e8400-e29b-41d4-a716-446655440000",
@@ -39,29 +39,29 @@ defmodule FlashSales.Services.OrderService do
   require Logger
 
   @doc """
-  Crea una nueva orden de compra.
+  Creates a new purchase order.
 
-  Esta función implementa el flujo completo de creación de orden con
-  manejo de stock atómico y encolado para procesamiento asíncrono.
+  This function implements the complete order creation flow with
+  atomic stock handling and enqueuing for asynchronous processing.
 
-  ## Parámetros
+  ## Parameters
 
-  - `attrs` - Mapa con los atributos de la orden:
-    - `:product_id` (requerido) - UUID del producto a comprar
-    - `:user_id` (requerido) - UUID del usuario que realiza la compra
-    - `:quantity` (requerido) - Cantidad a comprar (debe ser > 0)
+  - `attrs` - Map with the order attributes:
+    - `:product_id` (required) - UUID of the product to purchase
+    - `:user_id` (required) - UUID of the user making the purchase
+    - `:quantity` (required) - Quantity to purchase (must be > 0)
 
-  ## Retorno
+  ## Return
 
-  - `{:ok, order}` - Orden creada exitosamente (estado PENDING)
-  - `{:error, :invalid_quantity}` - Cantidad <= 0
-  - `{:error, :invalid_product_id}` - product_id vacío o inválido
-  - `{:error, :invalid_user_id}` - user_id vacío o inválido
-  - `{:error, :insufficient_stock}` - Stock insuficiente para la cantidad
-  - `{:error, :product_not_found}` - El producto no existe
-  - `{:error, reason}` - Error de base de datos, caché o cola
+  - `{:ok, order}` - Order created successfully (PENDING status)
+  - `{:error, :invalid_quantity}` - Quantity <= 0
+  - `{:error, :invalid_product_id}` - Empty or invalid product_id
+  - `{:error, :invalid_user_id}` - Empty or invalid user_id
+  - `{:error, :insufficient_stock}` - Insufficient stock for the quantity
+  - `{:error, :product_not_found}` - The product does not exist
+  - `{:error, reason}` - Database, cache, or queue error
 
-  ## Ejemplo
+  ## Example
 
       iex> attrs = %{product_id: "prod-uuid", user_id: "user-uuid", quantity: 2}
       iex> OrderService.create(attrs)
@@ -70,10 +70,10 @@ defmodule FlashSales.Services.OrderService do
       iex> OrderService.create(%{product_id: "prod-uuid", user_id: "user-uuid", quantity: 0})
       {:error, :invalid_quantity}
 
-  ## Notas de implementación
+  ## Implementation notes
 
-  El stock se decrementa en Redis ANTES de crear la orden en DB.
-  Esto previene overselling pero requiere rollback si fallan pasos posteriores.
+  The stock is decremented in Redis BEFORE creating the order in DB.
+  This prevents overselling but requires rollback if subsequent steps fail.
   """
   @spec create(map()) :: {:ok, Order.t()} | {:error, term()}
   def create(attrs) when is_map(attrs) do
@@ -84,29 +84,29 @@ defmodule FlashSales.Services.OrderService do
       user_id = Map.get(attrs, :user_id)
       quantity = Map.get(attrs, :quantity)
 
-      # Paso 1: Decrementar stock atómicamente en caché
+      # Step 1: Atomically decrement stock in cache
       case decrement_stock_in_cache(product_id, quantity) do
         :ok ->
-          # Paso 2: Crear orden y encolar job
+          # Step 2: Create order and enqueue job
           create_order_and_enqueue(product_id, user_id, quantity)
 
         {:error, :not_found} ->
-          # Cache miss - cargar desde DB y reintentar
+          # Cache miss - load from DB and retry
           handle_cache_miss(product_id, user_id, quantity)
 
         {:error, :product_not_found_in_cache} ->
-          # Cache miss - cargar desde DB y reintentar
+          # Cache miss - load from DB and retry
           handle_cache_miss(product_id, user_id, quantity)
 
         {:error, reason} = error ->
-          Logger.error("Error al decrementar stock en caché: #{inspect(reason)}")
+          Logger.error("Error decrementing stock in cache: #{inspect(reason)}")
           error
       end
     end
   end
 
   # ============================================================================
-  # Funciones privadas de validación
+  # Private validation functions
   # ============================================================================
 
   @spec validate_quantity(map()) :: :ok | {:error, :invalid_quantity}
@@ -133,7 +133,7 @@ defmodule FlashSales.Services.OrderService do
   defp validate_user_id(_), do: {:error, :invalid_user_id}
 
   # ============================================================================
-  # Funciones privadas de stock
+  # Private stock functions
   # ============================================================================
 
   @spec decrement_stock_in_cache(String.t(), pos_integer()) :: :ok | {:error, term()}
@@ -145,12 +145,12 @@ defmodule FlashSales.Services.OrderService do
   defp rollback_stock_in_cache(product_id, quantity) do
     case CacheRepository.sum_stock_product(product_id, quantity) do
       :ok ->
-        Logger.info("Rollback de stock exitoso para producto #{product_id}: +#{quantity}")
+        Logger.info("Stock rollback successful for product #{product_id}: +#{quantity}")
         :ok
 
       {:error, reason} ->
         Logger.error(
-          "Error en rollback de stock para producto #{product_id}: #{inspect(reason)}"
+          "Error in stock rollback for product #{product_id}: #{inspect(reason)}"
         )
 
         {:error, reason}
@@ -158,26 +158,26 @@ defmodule FlashSales.Services.OrderService do
   end
 
   # ============================================================================
-  # Funciones privadas de cache miss
+  # Private cache miss functions
   # ============================================================================
 
   @spec handle_cache_miss(String.t(), String.t(), pos_integer()) ::
           {:ok, Order.t()} | {:error, term()}
   defp handle_cache_miss(product_id, user_id, quantity) do
-    Logger.debug("Cache miss para producto #{product_id}, cargando desde DB")
+    Logger.debug("Cache miss for product #{product_id}, loading from DB")
 
-    # Cargar producto desde DB
+    # Load product from DB
     case ProductRepository.get_by_id(product_id) do
       {:ok, product} ->
-        # Guardar en caché
+        # Save in cache
         case CacheRepository.set_product(product) do
           :ok ->
-            Logger.debug("Producto #{product_id} cargado en caché desde DB")
-            # Reintentar decremento de stock
+            Logger.debug("Product #{product_id} loaded into cache from DB")
+            # Retry stock decrement
             retry_with_cached_product(product_id, user_id, quantity)
 
           {:error, cache_error} ->
-            Logger.error("Error al guardar producto en caché: #{inspect(cache_error)}")
+            Logger.error("Error saving product to cache: #{inspect(cache_error)}")
             {:error, cache_error}
         end
 
@@ -185,7 +185,7 @@ defmodule FlashSales.Services.OrderService do
         {:error, :product_not_found}
 
       {:error, reason} = error ->
-        Logger.error("Error al obtener producto de DB: #{inspect(reason)}")
+        Logger.error("Error getting product from DB: #{inspect(reason)}")
         error
     end
   end
@@ -198,13 +198,13 @@ defmodule FlashSales.Services.OrderService do
         create_order_and_enqueue(product_id, user_id, quantity)
 
       {:error, reason} = error ->
-        Logger.error("Error al decrementar stock después de cache refresh: #{inspect(reason)}")
+        Logger.error("Error decrementing stock after cache refresh: #{inspect(reason)}")
         error
     end
   end
 
   # ============================================================================
-  # Funciones privadas de creación de orden
+  # Private order creation functions
   # ============================================================================
 
   @spec create_order_and_enqueue(String.t(), String.t(), pos_integer()) ::
@@ -222,15 +222,15 @@ defmodule FlashSales.Services.OrderService do
       updated_at: now
     }
 
-    # Paso 2: Crear orden en DB con estado PENDING
+    # Step 2: Create order in DB with PENDING status
     case OrderRepository.create(order) do
       :ok ->
-        # Paso 3: Encolar job para procesamiento asíncrono
+        # Step 3: Enqueue job for asynchronous processing
         enqueue_order_job(order, product_id, quantity)
 
       {:error, reason} = error ->
-        # Rollback del stock en caché
-        Logger.error("Error al crear orden en DB: #{inspect(reason)}, haciendo rollback")
+        # Rollback stock in cache
+        Logger.error("Error creating order in DB: #{inspect(reason)}, performing rollback")
         rollback_stock_in_cache(product_id, quantity)
         error
     end
@@ -243,23 +243,23 @@ defmodule FlashSales.Services.OrderService do
 
     case QueueRepository.send(queue_order) do
       :ok ->
-        Logger.info("Orden #{order.id} creada y encolada exitosamente")
+        Logger.info("Order #{order.id} created and enqueued successfully")
         {:ok, order}
 
       {:error, reason} = error ->
-        # Rollback del stock en caché
-        # Nota: La orden ya está en DB con estado PENDING
-        # El worker de recuperación puede manejar esto
-        Logger.error("Error al encolar orden #{order.id}: #{inspect(reason)}, haciendo rollback")
+        # Rollback stock in cache
+        # Note: The order is already in DB with PENDING status
+        # The recovery worker can handle this
+        Logger.error("Error enqueuing order #{order.id}: #{inspect(reason)}, performing rollback")
         rollback_stock_in_cache(product_id, quantity)
 
-        # Marcar orden como FAILED ya que no se pudo encolar
+        # Mark order as FAILED since it couldn't be enqueued
         case OrderRepository.set_status(order.id, "FAILED") do
           :ok ->
-            Logger.info("Orden #{order.id} marcada como FAILED")
+            Logger.info("Order #{order.id} marked as FAILED")
 
           {:error, status_error} ->
-            Logger.error("Error al marcar orden como FAILED: #{inspect(status_error)}")
+            Logger.error("Error marking order as FAILED: #{inspect(status_error)}")
         end
 
         error

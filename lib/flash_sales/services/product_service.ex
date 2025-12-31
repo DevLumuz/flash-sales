@@ -1,31 +1,31 @@
 defmodule FlashSales.Services.ProductService do
   @moduledoc """
-  Servicio de negocio para la gestión de productos.
+  Business service for product management.
 
-  Este módulo orquesta las operaciones de productos utilizando una estrategia
-  cache-first: primero intenta obtener datos del caché Redis, y si falla,
-  consulta la base de datos PostgreSQL y actualiza el caché.
+  This module orchestrates product operations using a cache-first strategy:
+  it first attempts to get data from the Redis cache, and if it fails,
+  queries the PostgreSQL database and updates the cache.
 
-  ## Responsabilidades
+  ## Responsibilities
 
-  - Validar datos de entrada para productos
-  - Generar UUIDs para nuevos productos
-  - Coordinar operaciones entre caché y base de datos
-  - Mantener sincronizado el caché con la fuente de verdad (PostgreSQL)
+  - Validate input data for products
+  - Generate UUIDs for new products
+  - Coordinate operations between cache and database
+  - Keep the cache synchronized with the source of truth (PostgreSQL)
 
-  ## Arquitectura
+  ## Architecture
 
-  Sigue el patrón de arquitectura hexagonal, donde este servicio actúa como
-  el núcleo de negocio que utiliza puertos (behaviours) para comunicarse
-  con los adaptadores de infraestructura.
+  Follows the hexagonal architecture pattern, where this service acts as
+  the business core that uses ports (behaviours) to communicate
+  with infrastructure adapters.
 
-  ## Ejemplo de uso
+  ## Usage example
 
-      # Guardar un nuevo producto
+      # Save a new product
       attrs = %{name: "iPhone 15", stock: 100, price: 999.99}
       {:ok, product} = ProductService.save(attrs)
 
-      # Obtener un producto por ID (cache-first)
+      # Get a product by ID (cache-first)
       {:ok, product} = ProductService.get_by_id("550e8400-e29b-41d4-a716-446655440000")
   """
 
@@ -36,32 +36,32 @@ defmodule FlashSales.Services.ProductService do
   require Logger
 
   @doc """
-  Guarda un nuevo producto en el sistema.
+  Saves a new product in the system.
 
-  Esta función realiza las siguientes operaciones:
-  1. Valida los datos de entrada
-  2. Genera un UUID v4 para el producto
-  3. Crea la estructura del producto con timestamps
-  4. Guarda el producto en PostgreSQL (fuente de verdad)
-  5. Almacena el producto en caché Redis
+  This function performs the following operations:
+  1. Validates the input data
+  2. Generates a UUID v4 for the product
+  3. Creates the product structure with timestamps
+  4. Saves the product in PostgreSQL (source of truth)
+  5. Stores the product in Redis cache
 
-  ## Parámetros
+  ## Parameters
 
-  - `attrs` - Mapa con los atributos del producto:
-    - `:name` (requerido) - Nombre del producto
-    - `:stock` (requerido) - Cantidad inicial en inventario (>= 0)
-    - `:price` (requerido) - Precio del producto (> 0)
-    - `:status` (opcional) - Estado inicial, por defecto `:available`
+  - `attrs` - Map with the product attributes:
+    - `:name` (required) - Product name
+    - `:stock` (required) - Initial inventory quantity (>= 0)
+    - `:price` (required) - Product price (> 0)
+    - `:status` (optional) - Initial status, defaults to `:available`
 
-  ## Retorno
+  ## Return
 
-  - `{:ok, product}` - Producto creado exitosamente
-  - `{:error, :invalid_name}` - Nombre vacío o inválido
-  - `{:error, :invalid_stock}` - Stock negativo
-  - `{:error, :invalid_price}` - Precio no positivo
-  - `{:error, reason}` - Error de base de datos o caché
+  - `{:ok, product}` - Product created successfully
+  - `{:error, :invalid_name}` - Empty or invalid name
+  - `{:error, :invalid_stock}` - Negative stock
+  - `{:error, :invalid_price}` - Non-positive price
+  - `{:error, reason}` - Database or cache error
 
-  ## Ejemplo
+  ## Example
 
       iex> attrs = %{name: "MacBook Pro", stock: 50, price: 2499.99}
       iex> ProductService.save(attrs)
@@ -72,7 +72,7 @@ defmodule FlashSales.Services.ProductService do
   """
   @spec save(map()) :: {:ok, Product.t()} | {:error, term()}
   def save(attrs) when is_map(attrs) do
-    #validacion del cuerpo
+    # Body validation
     with :ok <- validate_name(attrs),
          :ok <- validate_stock(attrs),
          :ok <- validate_price(attrs) do
@@ -88,52 +88,52 @@ defmodule FlashSales.Services.ProductService do
         updated_at: now
       }
 
-      # Guardar en base de datos (fuente de verdad)
+      # Save in database (source of truth)
       case ProductRepository.save(product) do
         :ok ->
-          # Guardar en caché para acceso rápido
+          # Save in cache for fast access
           case CacheRepository.set_product(product) do
             :ok ->
-              Logger.info("Producto creado exitosamente: #{product.id}")
+              Logger.info("Product created successfully: #{product.id}")
               {:ok, product}
 
             {:error, cache_error} ->
-              # El producto está en DB, pero falló el caché
-              # Logueamos el error pero retornamos éxito
+              # The product is in DB, but cache failed
+              # We log the error but return success
               Logger.warning(
-                "Producto #{product.id} guardado en DB pero falló caché: #{inspect(cache_error)}"
+                "Product #{product.id} saved in DB but cache failed: #{inspect(cache_error)}"
               )
 
               {:ok, product}
           end
 
         {:error, reason} = error ->
-          Logger.error("Error al guardar producto: #{inspect(reason)}")
+          Logger.error("Error saving product: #{inspect(reason)}")
           error
       end
     end
   end
 
   @doc """
-  Obtiene un producto por su ID usando estrategia cache-first.
+  Gets a product by its ID using a cache-first strategy.
 
-  Esta función implementa el patrón cache-aside:
-  1. Primero intenta obtener el producto del caché Redis
-  2. Si hay cache miss, consulta PostgreSQL
-  3. Si encuentra el producto en DB, actualiza el caché
-  4. Retorna el producto encontrado
+  This function implements the cache-aside pattern:
+  1. First attempts to get the product from Redis cache
+  2. If there's a cache miss, queries PostgreSQL
+  3. If the product is found in DB, updates the cache
+  4. Returns the found product
 
-  ## Parámetros
+  ## Parameters
 
-  - `product_id` - UUID del producto a buscar
+  - `product_id` - UUID of the product to find
 
-  ## Retorno
+  ## Return
 
-  - `{:ok, product}` - Producto encontrado
-  - `{:error, :product_not_found}` - El producto no existe
-  - `{:error, reason}` - Error de base de datos o caché
+  - `{:ok, product}` - Product found
+  - `{:error, :product_not_found}` - The product does not exist
+  - `{:error, reason}` - Database or cache error
 
-  ## Ejemplo
+  ## Example
 
       iex> ProductService.get_by_id("550e8400-e29b-41d4-a716-446655440000")
       {:ok, %Product{id: "550e8400-...", name: "iPhone", ...}}
@@ -141,38 +141,38 @@ defmodule FlashSales.Services.ProductService do
       iex> ProductService.get_by_id("non-existent-id")
       {:error, :product_not_found}
 
-  ## Notas de rendimiento
+  ## Performance notes
 
   - Cache hit: ~1ms (Redis)
-  - Cache miss: ~5-10ms (PostgreSQL + actualización de caché)
+  - Cache miss: ~5-10ms (PostgreSQL + cache update)
   """
   @spec get_by_id(String.t()) :: {:ok, Product.t()} | {:error, term()}
   def get_by_id(product_id) when is_binary(product_id) do
-    # Intentar obtener del caché primero
+    # Try to get from cache first
     case CacheRepository.get_product_by_id(product_id) do
       {:ok, product} ->
-        Logger.debug("Cache hit para producto: #{product_id}")
+        Logger.debug("Cache hit for product: #{product_id}")
         {:ok, product}
 
       {:error, :not_found} ->
-        # Cache miss - consultar base de datos
-        Logger.debug("Cache miss para producto: #{product_id}, consultando DB")
+        # Cache miss - query database
+        Logger.debug("Cache miss for product: #{product_id}, querying DB")
         fetch_from_db_and_cache(product_id)
 
       {:error, :product_not_found_in_cache} ->
-        # Cache miss - consultar base de datos
-        Logger.debug("Cache miss para producto: #{product_id}, consultando DB")
+        # Cache miss - query database
+        Logger.debug("Cache miss for product: #{product_id}, querying DB")
         fetch_from_db_and_cache(product_id)
 
       {:error, reason} ->
-        # Error de caché - intentar con DB como fallback
-        Logger.warning("Error de caché para producto #{product_id}: #{inspect(reason)}, usando DB")
+        # Cache error - try DB as fallback
+        Logger.warning("Cache error for product #{product_id}: #{inspect(reason)}, using DB")
         fetch_from_db_and_cache(product_id)
     end
   end
 
   # ============================================================================
-  # Funciones privadas de validación
+  # Private validation functions
   # ============================================================================
 
   @spec validate_name(map()) :: :ok | {:error, :invalid_name} |  {:error, :name_required}
@@ -183,29 +183,29 @@ defmodule FlashSales.Services.ProductService do
   @spec validate_stock(map()) :: :ok | {:error, :invalid_stock}
   defp validate_stock(%{stock: stock}) when is_integer(stock) and stock >= 0, do: :ok
   defp validate_stock(%{stock: _}), do: {:error, :invalid_stock}
-  defp validate_stock(_), do: :ok
+  defp validate_stock(_), do: {:error, :stock_required}
 
   @spec validate_price(map()) :: :ok | {:error, :invalid_price}
   defp validate_price(%{price:  price}) when is_number(price) and price > 0, do: :ok
   defp validate_price(%{price: _}), do: {:error, :invalid_price}
-  defp validate_price(_), do: :ok
+  defp validate_price(_),  do: {:error, :price_required}
 
   # ============================================================================
-  # Funciones privadas de caché
+  # Private cache functions
   # ============================================================================
 
   @spec fetch_from_db_and_cache(String.t()) :: {:ok, Product.t()} | {:error, term()}
   defp fetch_from_db_and_cache(product_id) do
     case ProductRepository.get_by_id(product_id) do
       {:ok, product} ->
-        # Actualizar caché para futuras consultas
+        # Update cache for future queries
         case CacheRepository.set_product(product) do
           :ok ->
-            Logger.debug("Producto #{product_id} cargado en caché desde DB")
+            Logger.debug("Product #{product_id} loaded into cache from DB")
 
           {:error, cache_error} ->
             Logger.warning(
-              "No se pudo actualizar caché para producto #{product_id}: #{inspect(cache_error)}"
+              "Could not update cache for product #{product_id}: #{inspect(cache_error)}"
             )
         end
 
@@ -215,7 +215,7 @@ defmodule FlashSales.Services.ProductService do
         {:error, :product_not_found}
 
       {:error, reason} = error ->
-        Logger.error("Error al obtener producto #{product_id} de DB: #{inspect(reason)}")
+        Logger.error("Error getting product #{product_id} from DB: #{inspect(reason)}")
         error
     end
   end

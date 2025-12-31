@@ -1,29 +1,29 @@
 # =============================================================================
-# Endpoint.ex - Punto de entrada HTTP de la aplicación
+# Endpoint.ex - HTTP entry point for the application
 # =============================================================================
-# El endpoint es el primer punto de contacto para todas las peticiones HTTP.
-# Configura los plugs que procesan cada request antes de llegar al router.
+# The endpoint is the first point of contact for all HTTP requests.
+# It configures the plugs that process each request before reaching the router.
 # =============================================================================
 
 defmodule FlashSalesWeb.Endpoint do
   @moduledoc """
-  Endpoint HTTP de la aplicación Flash Sales.
+  HTTP endpoint for the Flash Sales application.
 
-  Este módulo configura el pipeline de procesamiento de requests HTTP.
-  Cada request pasa por una serie de plugs antes de llegar al router.
+  This module configures the HTTP request processing pipeline.
+  Each request passes through a series of plugs before reaching the router.
 
-  ## Pipeline de procesamiento
+  ## Processing pipeline
 
-  1. **Plug.RequestId** - Genera un ID único para cada request
-  2. **Plug.Telemetry** - Emite eventos de telemetría para métricas
-  3. **Plug.Parsers** - Parsea el body de la request (JSON, form, etc.)
-  4. **Plug.MethodOverride** - Permite override de métodos HTTP
-  5. **Plug.Head** - Convierte HEAD requests a GET
-  6. **Router** - Enruta la request al controller apropiado
+  1. **Plug.RequestId** - Generates a unique ID for each request
+  2. **Plug.Telemetry** - Emits telemetry events for metrics
+  3. **Plug.Parsers** - Parses the request body (JSON, form, etc.)
+  4. **Plug.MethodOverride** - Allows HTTP method override
+  5. **Plug.Head** - Converts HEAD requests to GET
+  6. **Router** - Routes the request to the appropriate controller
 
-  ## Configuración
+  ## Configuration
 
-  La configuración se define en `config/config.exs` y `config/runtime.exs`:
+  Configuration is defined in `config/config.exs` and `config/runtime.exs`:
 
       config :flash_sales, FlashSalesWeb.Endpoint,
         url: [host: "localhost"],
@@ -33,29 +33,29 @@ defmodule FlashSalesWeb.Endpoint do
 
   use Phoenix.Endpoint, otp_app: :flash_sales
 
-  # Plug para generar un ID único por request
-  # Este ID se incluye en los logs para facilitar el debugging
+  # Plug to generate a unique ID per request
+  # This ID is included in logs to facilitate debugging
   plug Plug.RequestId
 
-  # Plug de telemetría para métricas y observabilidad
-  # Emite eventos que pueden ser capturados por herramientas de monitoreo
+  # Telemetry plug for metrics and observability
+  # Emits events that can be captured by monitoring tools
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 
-  # Parser de requests
-  # Configura cómo se parsean los diferentes tipos de contenido
+  # Request parser
+  # Configures how different content types are parsed
   plug Plug.Parsers,
     parsers: [:urlencoded, :multipart, :json],
     pass: ["*/*"],
     json_decoder: Phoenix.json_library()
 
-  # Permite override del método HTTP usando _method en el body
-  # Útil para clientes que no soportan PUT/PATCH/DELETE
+  # Allows HTTP method override using _method in the body
+  # Useful for clients that don't support PUT/PATCH/DELETE
   plug Plug.MethodOverride
 
-  # Convierte requests HEAD a GET (sin body en la respuesta)
+  # Converts HEAD requests to GET (without body in the response)
   plug Plug.Head
 
-  # Router principal de la aplicación
-  # Todas las requests que pasan los plugs anteriores llegan aquí
+  # Main application router
+  # All requests that pass the previous plugs arrive here
   plug FlashSalesWeb.Router
 end

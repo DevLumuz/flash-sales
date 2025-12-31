@@ -1,19 +1,19 @@
 # =============================================================================
-# OrderController.ex - Controller para endpoints de órdenes
+# OrderController.ex - Controller for order endpoints
 # =============================================================================
-# Maneja las peticiones HTTP relacionadas con órdenes de compra.
+# Handles HTTP requests related to purchase orders.
 # =============================================================================
 
 defmodule FlashSalesWeb.OrderController do
   @moduledoc """
-  Controller para la gestión de órdenes.
+  Controller for order management.
 
-  Expone los endpoints HTTP para crear órdenes de compra.
-  Delega la lógica de negocio al servicio `OrderService`.
+  Exposes HTTP endpoints for creating purchase orders.
+  Delegates business logic to the `OrderService` service.
 
   ## Endpoints
 
-  - `POST /api/orders` - Crear una nueva orden
+  - `POST /api/orders` - Create a new order
   """
 
   use FlashSalesWeb, :controller
@@ -21,7 +21,7 @@ defmodule FlashSalesWeb.OrderController do
   alias FlashSales.Services.OrderService
 
   @doc """
-  Crea una nueva orden de compra.
+  Creates a new purchase order.
 
   ## Request
 
@@ -48,12 +48,12 @@ defmodule FlashSalesWeb.OrderController do
         }
       }
 
-  ## Errores
+  ## Errors
 
-  - 400 Bad Request - Datos de entrada inválidos
-  - 409 Conflict - Stock insuficiente
-  - 404 Not Found - Producto no encontrado
-  - 500 Internal Server Error - Error del servidor
+  - 400 Bad Request - Invalid input data
+  - 409 Conflict - Insufficient stock
+  - 404 Not Found - Product not found
+  - 500 Internal Server Error - Server error
   """
   def create(conn, params) do
     attrs = %{
@@ -76,7 +76,7 @@ defmodule FlashSalesWeb.OrderController do
         |> put_status(:bad_request)
         |> json(%{
           error: "invalid quantity",
-          message: "La cantidad debe ser un número mayor a 0"
+          message: "Quantity must be a number greater than 0"
         })
 
       {:error, :invalid_product_id} ->
@@ -84,7 +84,7 @@ defmodule FlashSalesWeb.OrderController do
         |> put_status(:bad_request)
         |> json(%{
           error: "invalid product_id",
-          message: "El product_id es requerido y debe ser un UUID válido"
+          message: "product_id is required and must be a valid UUID"
         })
 
       {:error, :invalid_user_id} ->
@@ -92,7 +92,7 @@ defmodule FlashSalesWeb.OrderController do
         |> put_status(:bad_request)
         |> json(%{
           error: "invalid user_id",
-          message: "El user_id es requerido y debe ser un UUID válido"
+          message: "user_id is required and must be a valid UUID"
         })
 
       {:error, :insufficient_stock} ->
@@ -100,7 +100,7 @@ defmodule FlashSalesWeb.OrderController do
         |> put_status(:conflict)
         |> json(%{
           error: "insufficient stock",
-          message: "Stock insuficiente para la cantidad solicitada"
+          message: "Insufficient stock for the requested quantity"
         })
 
       {:error, :product_not_found} ->
@@ -108,7 +108,7 @@ defmodule FlashSalesWeb.OrderController do
         |> put_status(:not_found)
         |> json(%{
           error: "product not found",
-          message: "El producto no existe"
+          message: "Product does not exist"
         })
 
       {:error, reason} ->
@@ -116,12 +116,12 @@ defmodule FlashSalesWeb.OrderController do
         |> put_status(:internal_server_error)
         |> json(%{
           error: inspect(reason),
-          message: "Error creando la orden"
+          message: "Error creating the order"
         })
     end
   end
 
-  # Convierte una orden a formato JSON
+  # Converts an order to JSON format
   defp order_to_json(order) do
     %{
       order_id: order.id,

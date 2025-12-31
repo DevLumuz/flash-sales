@@ -1,36 +1,36 @@
 defmodule FlashSales.Domain.Errors do
   @moduledoc """
-  Módulo que define los errores de dominio del sistema de ventas flash.
+  Module that defines domain errors for the flash sales system.
 
-  Este módulo centraliza todos los errores de negocio que pueden ocurrir
-  durante las operaciones del sistema. Los errores se representan como
-  átomos para facilitar el pattern matching.
+  This module centralizes all business errors that can occur
+  during system operations. Errors are represented as
+  atoms to facilitate pattern matching.
 
-  ## Tipos de errores
+  ## Error Types
 
-  ### Errores de producto
-  - `:product_not_found` - El producto no existe en la base de datos
-  - `:product_exists` - El producto ya existe (al intentar crear uno duplicado)
-  - `:insufficient_stock` - No hay suficiente stock para la operación
+  ### Product errors
+  - `:product_not_found` - The product does not exist in the database
+  - `:product_exists` - The product already exists (when trying to create a duplicate)
+  - `:insufficient_stock` - There is not enough stock for the operation
 
-  ### Errores de caché
-  - `:product_not_found_in_cache` - El producto no está en Redis
-  - `:stock_field_not_found` - El campo de stock no existe en caché
+  ### Cache errors
+  - `:product_not_found_in_cache` - The product is not in Redis
+  - `:stock_field_not_found` - The stock field does not exist in cache
 
-  ## Uso
+  ## Usage
 
       case result do
         {:error, :product_not_found} ->
-          # Manejar producto no encontrado
+          # Handle product not found
         {:error, :insufficient_stock} ->
-          # Manejar stock insuficiente
+          # Handle insufficient stock
         {:ok, product} ->
-          # Operación exitosa
+          # Successful operation
       end
   """
 
   @typedoc """
-  Errores relacionados con productos.
+  Product-related errors.
   """
   @type product_error ::
           :product_not_found
@@ -39,14 +39,14 @@ defmodule FlashSales.Domain.Errors do
           | :insufficient_stock
 
   @typedoc """
-  Errores relacionados con la caché de Redis.
+  Redis cache-related errors.
   """
   @type cache_error ::
           :product_not_found_in_cache
           | :stock_field_not_found
 
   @typedoc """
-  Errores relacionados con órdenes.
+  Order-related errors.
   """
   @type order_error ::
           :order_not_found
@@ -54,7 +54,7 @@ defmodule FlashSales.Domain.Errors do
           | :invalid_order_status
 
   @typedoc """
-  Errores relacionados con usuarios.
+  User-related errors.
   """
   @type user_error ::
           :user_not_found
@@ -63,7 +63,7 @@ defmodule FlashSales.Domain.Errors do
           | :invalid_credentials
 
   @typedoc """
-  Todos los errores de dominio posibles.
+  All possible domain errors.
   """
   @type t ::
           product_error()
@@ -72,138 +72,138 @@ defmodule FlashSales.Domain.Errors do
           | user_error()
 
   # ============================================================================
-  # Errores de Producto
+  # Product Errors
   # ============================================================================
 
   @doc """
-  Error cuando el producto no se encuentra en la base de datos.
+  Error when the product is not found in the database.
   """
   @spec product_not_found() :: {:error, :product_not_found}
   def product_not_found, do: {:error, :product_not_found}
 
   @doc """
-  Error cuando el producto no existe (alias de product_not_found).
+  Error when the product does not exist (alias of product_not_found).
   """
   @spec product_not_exists() :: {:error, :product_not_exists}
   def product_not_exists, do: {:error, :product_not_exists}
 
   @doc """
-  Error cuando no hay suficiente stock para la operación solicitada.
+  Error when there is not enough stock for the requested operation.
   """
   @spec insufficient_stock() :: {:error, :insufficient_stock}
   def insufficient_stock, do: {:error, :insufficient_stock}
 
   @doc """
-  Error cuando se intenta crear un producto que ya existe.
+  Error when trying to create a product that already exists.
   """
   @spec product_exists() :: {:error, :product_exists}
   def product_exists, do: {:error, :product_exists}
 
   # ============================================================================
-  # Errores de Caché
+  # Cache Errors
   # ============================================================================
 
   @doc """
-  Error cuando el producto no se encuentra en la caché de Redis.
+  Error when the product is not found in the Redis cache.
   """
   @spec product_not_found_in_cache() :: {:error, :product_not_found_in_cache}
   def product_not_found_in_cache, do: {:error, :product_not_found_in_cache}
 
   @doc """
-  Error cuando el campo de stock no existe en la caché.
+  Error when the stock field does not exist in the cache.
   """
   @spec stock_field_not_found() :: {:error, :stock_field_not_found}
   def stock_field_not_found, do: {:error, :stock_field_not_found}
 
   # ============================================================================
-  # Errores de Orden
+  # Order Errors
   # ============================================================================
 
   @doc """
-  Error cuando la orden no se encuentra.
+  Error when the order is not found.
   """
   @spec order_not_found() :: {:error, :order_not_found}
   def order_not_found, do: {:error, :order_not_found}
 
   @doc """
-  Error cuando la orden ya fue procesada.
+  Error when the order has already been processed.
   """
   @spec order_already_processed() :: {:error, :order_already_processed}
   def order_already_processed, do: {:error, :order_already_processed}
 
   @doc """
-  Error cuando el estado de la orden es inválido para la operación.
+  Error when the order status is invalid for the operation.
   """
   @spec invalid_order_status() :: {:error, :invalid_order_status}
   def invalid_order_status, do: {:error, :invalid_order_status}
 
   # ============================================================================
-  # Errores de Usuario
+  # User Errors
   # ============================================================================
 
   @doc """
-  Error cuando el usuario no se encuentra.
+  Error when the user is not found.
   """
   @spec user_not_found() :: {:error, :user_not_found}
   def user_not_found, do: {:error, :user_not_found}
 
   @doc """
-  Error cuando el usuario está inactivo.
+  Error when the user is inactive.
   """
   @spec user_inactive() :: {:error, :user_inactive}
   def user_inactive, do: {:error, :user_inactive}
 
   @doc """
-  Error cuando el usuario está baneado.
+  Error when the user is banned.
   """
   @spec user_banned() :: {:error, :user_banned}
   def user_banned, do: {:error, :user_banned}
 
   @doc """
-  Error cuando las credenciales son inválidas.
+  Error when the credentials are invalid.
   """
   @spec invalid_credentials() :: {:error, :invalid_credentials}
   def invalid_credentials, do: {:error, :invalid_credentials}
 
   # ============================================================================
-  # Funciones de utilidad
+  # Utility Functions
   # ============================================================================
 
   @doc """
-  Convierte un error de dominio a un mensaje legible.
+  Converts a domain error to a human-readable message.
 
-  ## Parámetros
+  ## Parameters
 
-  - `error` - Átomo que representa el error
+  - `error` - Atom representing the error
 
-  ## Ejemplo
+  ## Example
 
       iex> FlashSales.Domain.Errors.to_message(:product_not_found)
-      "Producto no encontrado"
+      "Product not found"
   """
   @spec to_message(t()) :: String.t()
-  def to_message(:product_not_found), do: "Producto no encontrado"
-  def to_message(:product_not_exists), do: "El producto no existe"
-  def to_message(:insufficient_stock), do: "Stock insuficiente"
-  def to_message(:product_exists), do: "El producto ya existe"
-  def to_message(:product_not_found_in_cache), do: "Producto no encontrado en caché"
-  def to_message(:stock_field_not_found), do: "Campo de stock no encontrado"
-  def to_message(:order_not_found), do: "Orden no encontrada"
-  def to_message(:order_already_processed), do: "La orden ya fue procesada"
-  def to_message(:invalid_order_status), do: "Estado de orden inválido"
-  def to_message(:user_not_found), do: "Usuario no encontrado"
-  def to_message(:user_inactive), do: "Usuario inactivo"
-  def to_message(:user_banned), do: "Usuario bloqueado"
-  def to_message(:invalid_credentials), do: "Credenciales inválidas"
-  def to_message(error), do: "Error desconocido: #{inspect(error)}"
+  def to_message(:product_not_found), do: "Product not found"
+  def to_message(:product_not_exists), do: "Product does not exist"
+  def to_message(:insufficient_stock), do: "Insufficient stock"
+  def to_message(:product_exists), do: "Product already exists"
+  def to_message(:product_not_found_in_cache), do: "Product not found in cache"
+  def to_message(:stock_field_not_found), do: "Stock field not found"
+  def to_message(:order_not_found), do: "Order not found"
+  def to_message(:order_already_processed), do: "Order has already been processed"
+  def to_message(:invalid_order_status), do: "Invalid order status"
+  def to_message(:user_not_found), do: "User not found"
+  def to_message(:user_inactive), do: "User inactive"
+  def to_message(:user_banned), do: "User blocked"
+  def to_message(:invalid_credentials), do: "Invalid credentials"
+  def to_message(error), do: "Unknown error: #{inspect(error)}"
 
   @doc """
-  Verifica si un error es retryable (se puede reintentar).
+  Checks if an error is retryable.
 
-  Los errores de caché generalmente son retryables, mientras que
-  los errores de negocio no lo son.
+  Cache errors are generally retryable, while
+  business errors are not.
 
-  ## Ejemplo
+  ## Example
 
       iex> FlashSales.Domain.Errors.retryable?(:product_not_found_in_cache)
       true
