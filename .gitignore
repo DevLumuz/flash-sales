@@ -1,0 +1,236 @@
+# =============================================================================
+# .gitignore - Archivos y directorios ignorados por Git
+# =============================================================================
+# Este archivo especifica qué archivos y directorios no deben ser
+# rastreados por Git. Incluye artefactos de compilación, dependencias,
+# archivos de configuración local y datos sensibles.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Artefactos de compilación de Elixir/Erlang
+# -----------------------------------------------------------------------------
+# Estos directorios contienen código compilado y no deben versionarse.
+# Se regeneran automáticamente con `mix compile`.
+# -----------------------------------------------------------------------------
+
+# Directorio de compilación principal
+/_build/
+
+# Archivos de crash dump de la VM de Erlang
+erl_crash.dump
+
+# Archivos .beam compilados (por si acaso quedan fuera de _build)
+*.beam
+
+# Archivos de compilación incremental
+*.ez
+
+# -----------------------------------------------------------------------------
+# Dependencias
+# -----------------------------------------------------------------------------
+# Las dependencias se descargan con `mix deps.get` y no deben versionarse.
+# Cada desarrollador descarga sus propias copias.
+# -----------------------------------------------------------------------------
+
+# Dependencias de Mix
+/deps/
+
+# Archivos de lock de Hex (el lock sí se versiona, pero los paquetes no)
+# mix.lock SÍ debe versionarse para reproducibilidad
+
+# -----------------------------------------------------------------------------
+# Archivos de configuración local y secretos
+# -----------------------------------------------------------------------------
+# NUNCA versionar archivos con credenciales o configuración sensible.
+# -----------------------------------------------------------------------------
+
+# Configuración local de desarrollo (si existe)
+/config/*.local.exs
+/config/dev.local.exs
+/config/test.local.exs
+/config/prod.local.exs
+
+# Archivos de variables de entorno
+.env
+.env.*
+!.env.example
+
+# Archivos de secretos
+*.secret.exs
+/config/prod.secret.exs
+
+# -----------------------------------------------------------------------------
+# Base de datos y almacenamiento local
+# -----------------------------------------------------------------------------
+# Archivos de base de datos local y datos de prueba.
+# -----------------------------------------------------------------------------
+
+# Base de datos SQLite (si se usa para desarrollo)
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+
+# Directorio de datos de PostgreSQL local (si se usa Docker)
+/postgres_data/
+/pgdata/
+
+# Directorio de datos de Redis local
+/redis_data/
+
+# Archivos de Mnesia (base de datos distribuida de Erlang)
+/Mnesia.*
+
+# -----------------------------------------------------------------------------
+# Archivos de pruebas y cobertura
+# -----------------------------------------------------------------------------
+# Reportes generados por herramientas de testing.
+# -----------------------------------------------------------------------------
+
+# Reportes de cobertura de código
+/cover/
+/coverage/
+
+# Archivos de ExUnit
+/test/tmp/
+
+# Reportes de Dialyzer (análisis estático)
+/priv/plts/
+*.plt
+*.plt.hash
+
+# -----------------------------------------------------------------------------
+# Documentación generada
+# -----------------------------------------------------------------------------
+# La documentación se genera con `mix docs` y no debe versionarse.
+# -----------------------------------------------------------------------------
+
+# Documentación ExDoc
+/doc/
+
+# -----------------------------------------------------------------------------
+# Archivos de IDE y editores
+# -----------------------------------------------------------------------------
+# Configuración específica de cada desarrollador.
+# -----------------------------------------------------------------------------
+
+# Visual Studio Code
+.vscode/
+*.code-workspace
+
+# IntelliJ IDEA / WebStorm
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Emacs
+*~
+\#*\#
+.#*
+
+# Vim
+*.swp
+*.swo
+*.swn
+*~
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# -----------------------------------------------------------------------------
+# Sistema operativo
+# -----------------------------------------------------------------------------
+# Archivos generados por el sistema operativo.
+# -----------------------------------------------------------------------------
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Linux
+*~
+
+# -----------------------------------------------------------------------------
+# Logs y archivos temporales
+# -----------------------------------------------------------------------------
+# Archivos de log y temporales generados durante ejecución.
+# -----------------------------------------------------------------------------
+
+# Logs de la aplicación
+/log/
+*.log
+logs/
+
+# Archivos temporales
+/tmp/
+/temp/
+*.tmp
+*.temp
+
+# PIDs y sockets
+*.pid
+*.sock
+
+# -----------------------------------------------------------------------------
+# Assets y uploads (si aplica)
+# -----------------------------------------------------------------------------
+# Archivos subidos por usuarios o generados dinámicamente.
+# -----------------------------------------------------------------------------
+
+# Uploads de usuarios
+/priv/static/uploads/
+/uploads/
+
+# Assets compilados (si se usan)
+/priv/static/assets/
+
+# Node modules (si se usa Node para assets)
+/assets/node_modules/
+
+# -----------------------------------------------------------------------------
+# Docker (archivos locales)
+# -----------------------------------------------------------------------------
+# Volúmenes y datos de Docker que no deben versionarse.
+# -----------------------------------------------------------------------------
+
+# Volúmenes de Docker Compose
+docker-compose.override.yml
+.docker/
+
+# -----------------------------------------------------------------------------
+# Herramientas de desarrollo
+# -----------------------------------------------------------------------------
+# Archivos generados por herramientas de desarrollo.
+# -----------------------------------------------------------------------------
+
+# Credo (linter)
+.credo.exs.local
+
+# Sobelow (análisis de seguridad)
+.sobelow
+
+# Benchmarks
+/bench/snapshots/
+
+# -----------------------------------------------------------------------------
+# Release y deployment
+# -----------------------------------------------------------------------------
+# Artefactos de release que no deben versionarse.
+# -----------------------------------------------------------------------------
+
+# Releases de Elixir
+/rel/artifacts/
+/_release/
+/*.tar.gz
+
+# Archivos de Distillery/Mix Release
+/rel/*/releases/
