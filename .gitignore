@@ -6,6 +6,7 @@
 # archivos de configuración local y datos sensibles.
 # =============================================================================
 
+elixir.md
 # -----------------------------------------------------------------------------
 # Artefactos de compilación de Elixir/Erlang
 # -----------------------------------------------------------------------------
@@ -53,7 +54,8 @@ erl_crash.dump
 # Archivos de variables de entorno
 .env
 .env.*
-!.env.example
+.env.example
+
 
 # Archivos de secretos
 *.secret.exs

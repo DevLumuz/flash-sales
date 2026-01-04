@@ -106,6 +106,7 @@ defmodule FlashSales.Adapters.Postgres.OrderRepository do
     end
   rescue
     e in Postgrex.Error -> {:error, e}
+    e -> {:error, e}
   end
 
   @doc """

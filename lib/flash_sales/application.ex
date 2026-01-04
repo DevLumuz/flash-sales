@@ -89,14 +89,14 @@ defmodule FlashSales.Application do
     Supervisor.start_link(children, opts)
   end
 
-  # Loads .env from parent directory
+  # Loads .env from current or parent directory
   defp load_parent_env do
-    parent_env = Path.join([File.cwd!(), "..", ".env"])
+    current_env = Path.join([File.cwd!(), ".env"])
 
-    if File.exists?(parent_env) do
-      Logger.info("Loading configuration from #{parent_env}")
+    if File.exists?(current_env) do
+      Logger.info("Loading configuration from #{current_env}")
 
-      parent_env
+      current_env
       |> File.read!()
       |> String.split("\n")
       |> Enum.each(fn line ->
